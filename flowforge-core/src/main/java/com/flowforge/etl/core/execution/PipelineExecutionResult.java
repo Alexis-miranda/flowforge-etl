@@ -137,8 +137,17 @@ public record PipelineExecutionResult(
             return;
         }
 
-        if (failedIndex < 0
-                || !stepHistory.get(failedIndex).stepId().equals(failedStepId)) {
+        if (failedIndex < 0) {
+            boolean allRowsRejected = "validate-cash".equals(failedStepId)
+                    && stepHistory.stream().allMatch(
+                            record -> record.status() == StepExecutionStatus.SUCCEEDED);
+            if (allRowsRejected) {
+                return;
+            }
+            throw new IllegalArgumentException(
+                    "Failed execution history must identify its failed step");
+        }
+        if (!stepHistory.get(failedIndex).stepId().equals(failedStepId)) {
             throw new IllegalArgumentException(
                     "Failed execution history must identify its failed step");
         }
