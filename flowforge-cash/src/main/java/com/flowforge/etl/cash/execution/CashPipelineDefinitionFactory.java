@@ -108,7 +108,7 @@ public final class CashPipelineDefinitionFactory {
                                 StepType.LOAD,
                                 4,
                                 config(Map.of(
-                                        "connector", "sqlserver",
+                                        "connector", "database",
                                         "inputKey", "validCash",
                                         "rejectedInputKey", "rejectedCash",
                                         "rawInputKey", "rawCashRecords",
