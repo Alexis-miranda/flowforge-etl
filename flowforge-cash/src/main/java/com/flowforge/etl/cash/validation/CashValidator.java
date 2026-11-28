@@ -93,12 +93,12 @@ public class CashValidator implements StepExecutor {
 
         context.put(validOutputKey, List.copyOf(validRecords));
         context.put(rejectedOutputKey, List.copyOf(rejectedRecords));
-
-        if (Boolean.parseBoolean(
-                step.configuration().get("failOnRejected"))
-                && !rejectedRecords.isEmpty()) {
-            throw new IllegalArgumentException(rejectionSummary(rejectedRecords));
-        }
+        context.put("cash.totalRecords", records.size());
+        context.put("cash.validRecords", validRecords.size());
+        context.put("cash.rejectedRecords", rejectedRecords.size());
+        context.put("cash.processingStatus",
+                rejectedRecords.isEmpty() ? "SUCCEEDED"
+                        : validRecords.isEmpty() ? "FAILED" : "PARTIAL_SUCCESS");
     }
 
     private String validate(
