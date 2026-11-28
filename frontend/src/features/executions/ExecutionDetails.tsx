@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock3, FileText, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clock3, FileText, LoaderCircle, X } from 'lucide-react';
 import { Status } from '../../components/Status';
 import type { Run } from './types';
 import { useApp } from '../../app/AppProvider';
+import './ExecutionFlow.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
@@ -12,9 +13,56 @@ type PersistedStep = {
   startedAt?: string | number | null;
   finishedAt?: string | number | null;
   failureClassification?: string | null;
+  errorMessage?: string | null;
 };
 
 type ExecutionDetailsProps = { run: Run; onClose: () => void };
+
+type NodeDefinition = { id: string; title: Record<'en' | 'es' | 'fr', string>; description: Record<'en' | 'es' | 'fr', string> };
+
+const PIPELINE_NODES: NodeDefinition[] = [
+  { id: 'extract-cash', title: { en: 'Extract cash', es: 'Extraer datos de caja', fr: 'Extraire les données de caisse' }, description: { en: 'Read the CSV and extract source records', es: 'Leer el CSV y extraer los registros de origen', fr: 'Lire le CSV et extraire les enregistrements source' } },
+  { id: 'validate-cash', title: { en: 'Validate cash', es: 'Validar datos', fr: 'Valider les données' }, description: { en: 'Check required fields, amounts and currencies', es: 'Comprobar campos obligatorios, importes y monedas', fr: 'Vérifier les champs obligatoires, les montants et les devises' } },
+  { id: 'prepare-front-cash', title: { en: 'Prepare front cash', es: 'Preparar datos para back office', fr: 'Préparer les données pour le back-office' }, description: { en: 'Normalize and map records for the back office', es: 'Normalizar y adaptar los registros para back office', fr: 'Normaliser et mapper les données pour le back-office' } },
+  { id: 'persist-cash', title: { en: 'Persist cash', es: 'Guardar datos', fr: 'Enregistrer les données' }, description: { en: 'Persist validated records in PostgreSQL', es: 'Guardar los registros validados en PostgreSQL', fr: 'Enregistrer les données validées dans PostgreSQL' } },
+  { id: 'publish-front-cash', title: { en: 'Publish front cash', es: 'Publicar resultado', fr: 'Publier le résultat' }, description: { en: 'Generate and publish the output file', es: 'Generar y publicar el archivo de salida', fr: 'Générer et publier le fichier de sortie' } },
+];
+
+const copy = {
+  en: {
+    file: 'SOURCE FILE', failedAt: 'FAILED STEP', requested: 'REQUESTED', started: 'STARTED', finished: 'FINISHED',
+    reason: 'WHAT WENT WRONG?', flow: 'Pipeline flow', loading: 'Loading execution steps…', loadError: 'Could not load execution steps.',
+    noSteps: 'No step information is available yet.', unavailable: 'Not available', technical: 'Technical message (original)',
+    selectedNode: 'Selected node', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
+    succeeded: 'Completed', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
+    genericError: 'The execution could not be completed.', unknown: 'The backend returned an error that has no translated description yet.',
+    validationFailed: 'Cash validation failed', invalidRecords: 'invalid record(s)', unsupportedCurrency: 'Unsupported currency',
+    invalidAmount: 'Invalid amount', missingField: 'Missing required field', invalidRecord: 'Invalid record',
+    stepFailure: 'This step failed. Review the error details below.',
+  },
+  es: {
+    file: 'ARCHIVO DE ORIGEN', failedAt: 'PASO FALLIDO', requested: 'SOLICITADA', started: 'INICIO', finished: 'FINALIZACIÓN',
+    reason: '¿QUÉ HA FALLADO?', flow: 'Flujo del pipeline', loading: 'Cargando pasos de ejecución…', loadError: 'No se pudieron cargar los pasos.',
+    noSteps: 'Todavía no hay información de pasos.', unavailable: 'No disponible', technical: 'Mensaje técnico (original)',
+    selectedNode: 'Nodo seleccionado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
+    succeeded: 'Completado', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
+    genericError: 'No se pudo completar la ejecución.', unknown: 'El backend devolvió un error cuya descripción todavía no está traducida.',
+    validationFailed: 'La validación de caja ha fallado', invalidRecords: 'registro(s) no válido(s)', unsupportedCurrency: 'Moneda no admitida',
+    invalidAmount: 'Importe no válido', missingField: 'Falta un campo obligatorio', invalidRecord: 'Registro no válido',
+    stepFailure: 'Este paso ha fallado. Revisa los detalles del error.',
+  },
+  fr: {
+    file: 'FICHIER SOURCE', failedAt: 'ÉTAPE EN ÉCHEC', requested: 'DEMANDÉE', started: 'DÉBUT', finished: 'FIN',
+    reason: 'QUE S’EST-IL PASSÉ ?', flow: 'Flux du pipeline', loading: 'Chargement des étapes…', loadError: 'Impossible de charger les étapes.',
+    noSteps: 'Aucune information sur les étapes pour le moment.', unavailable: 'Indisponible', technical: 'Message technique (original)',
+    selectedNode: 'Nœud sélectionné', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
+    succeeded: 'Terminé', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
+    genericError: 'L’exécution n’a pas pu aboutir.', unknown: 'Le backend a renvoyé une erreur dont la description n’est pas encore traduite.',
+    validationFailed: 'Échec de la validation des données de caisse', invalidRecords: 'enregistrement(s) invalide(s)', unsupportedCurrency: 'Devise non prise en charge',
+    invalidAmount: 'Montant invalide', missingField: 'Champ obligatoire manquant', invalidRecord: 'Enregistrement invalide',
+    stepFailure: 'Cette étape a échoué. Consultez les détails de l’erreur ci-dessous.',
+  },
+};
 
 function formatStepDate(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return '';
@@ -24,20 +72,44 @@ function formatStepDate(value: string | number | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
+function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
+  if (language === 'en') return message;
+  const words = copy[language];
+  let translated = message;
+  translated = translated.replace(/Cash validation failed/gi, words.validationFailed);
+  translated = translated.replace(/(\d+) invalid record\(s\)/gi, `$1 ${words.invalidRecords}`);
+  translated = translated.replace(/Unsupported currency/gi, words.unsupportedCurrency);
+  translated = translated.replace(/Invalid amount/gi, words.invalidAmount);
+  translated = translated.replace(/Missing required field/gi, words.missingField);
+  translated = translated.replace(/Invalid record/gi, words.invalidRecord);
+  translated = translated.replace(/No se pudo subir el CSV\./gi, language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'No se pudo subir el CSV.');
+  if (translated === message && /^(Error|Exception|Failed|Connection refused)/i.test(message)) return words.genericError;
+  return translated;
+}
+
+function statusLabel(status: string, language: 'en' | 'es' | 'fr') {
+  const words = copy[language];
+  switch (status.toUpperCase()) {
+    case 'SUCCEEDED': case 'SUCCESS': case 'COMPLETED': return words.succeeded;
+    case 'FAILED': return words.failed;
+    case 'RUNNING': return words.running;
+    case 'SKIPPED': return words.skipped;
+    case 'QUEUED': case 'PENDING': return words.queued;
+    default: return words.pending;
+  }
+}
+
 export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const { t, language } = useApp();
+  const words = copy[language];
   const [steps, setSteps] = useState<PersistedStep[]>([]);
   const [stepsState, setStepsState] = useState<'loading' | 'loaded' | 'error'>('loading');
-
-  const words = language === 'es'
-    ? { file: 'ARCHIVO DE ORIGEN', failedAt: 'PROCESO FALLIDO', requested: 'SOLICITADA', started: 'INICIO REAL', finished: 'FINALIZACIÓN', reason: '¿POR QUÉ FALLÓ?', steps: 'Historial de procesos', loading: 'Consultando pasos…', loadError: 'No se pudieron consultar los pasos.', noSteps: 'Todavía no hay pasos registrados.', unavailable: 'Todavía no disponible' }
-    : language === 'fr'
-      ? { file: 'FICHIER SOURCE', failedAt: 'ÉTAPE EN ÉCHEC', requested: 'DEMANDÉE', started: 'DÉBUT RÉEL', finished: 'TERMINÉE', reason: 'POURQUOI CET ÉCHEC ?', steps: 'Historique des étapes', loading: 'Chargement des étapes…', loadError: 'Impossible de charger les étapes.', noSteps: 'Aucune étape enregistrée.', unavailable: 'Pas encore disponible' }
-      : { file: 'SOURCE FILE', failedAt: 'FAILED STEP', requested: 'REQUESTED', started: 'ACTUAL START', finished: 'FINISHED', reason: 'WHY DID IT FAIL?', steps: 'Step history', loading: 'Loading steps…', loadError: 'Could not load execution steps.', noSteps: 'No steps have been recorded yet.', unavailable: 'Not available yet' };
+  const [selectedNodeId, setSelectedNodeId] = useState(run.failedStepId || 'extract-cash');
 
   useEffect(() => {
     const controller = new AbortController();
     setStepsState('loading');
+    setSelectedNodeId(run.failedStepId || 'extract-cash');
     fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/steps`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error(`API responded ${response.status}`);
@@ -51,37 +123,74 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
       });
     return () => controller.abort();
-  }, [run.id]);
+  }, [run.id, run.failedStepId]);
+
+  const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
+    const persisted = steps.find(step => step.stepId === node.id);
+    if (persisted) return { node, status: persisted.status.toUpperCase(), persisted };
+    const failedIndex = PIPELINE_NODES.findIndex(item => item.id === run.failedStepId);
+    if (run.status === 'Failed' && failedIndex >= 0 && index > failedIndex) return { node, status: 'SKIPPED', persisted: undefined };
+    return { node, status: 'PENDING', persisted: undefined };
+  }), [steps, run.failedStepId, run.status]);
+
+  const selected = nodeStates.find(item => item.node.id === selectedNodeId) ?? nodeStates[0];
+  const rawError = selected?.persisted?.errorMessage || run.errorMessage || '';
+  const translatedError = rawError ? translateError(rawError, language) : '';
 
   const dateLabel = (value: string | null) => value || words.unavailable;
 
-  return <aside className="detail-drawer" aria-label={t('closeDetails')}>
-    <button className="close-detail" onClick={onClose} aria-label={t('close')}><X size={16}/></button>
-    <div className="eyebrow">{t('executionDetail')}</div>
-    <h2>{run.id}</h2>
-    <Status status={run.status}/>
-    <div className="detail-source"><small>{words.file}</small><b className="source-file-value"><FileText size={14}/>{run.sourceFile || '—'}</b></div>
-    <div className="detail-source"><small>{t('pipeline')}</small><b>{run.pipeline}</b></div>
-    <div className="detail-source"><small>{words.requested}</small><b>{run.requestedAt}</b></div>
-    <div className="detail-source"><small>{words.started}</small><b>{dateLabel(run.startedAt)}</b></div>
-    <div className="detail-source"><small>{words.finished}</small><b>{dateLabel(run.finishedAt)}</b></div>
-    {run.failedStepId && <div className="detail-source failed-step-source"><small>{words.failedAt}</small><b>{run.failedStepId}</b></div>}
-    {run.errorMessage && <div className="detail-info failure-reason"><div><b>{words.reason}</b><p>{run.errorMessage}</p></div></div>}
-    <div className="detail-title">{words.steps}</div>
-    {stepsState === 'loading' && <div className="empty">{words.loading}</div>}
-    {stepsState === 'error' && <div className="empty">{words.loadError}</div>}
-    {stepsState === 'loaded' && steps.length === 0 && <div className="empty">{words.noSteps}</div>}
-    {steps.map(step => {
-      const failed = step.status === 'FAILED' || step.stepId === run.failedStepId;
-      return <div className={'detail-step' + (failed ? ' failed-detail-step' : '')} key={step.stepId}>
-        <span className={'step-check ' + (failed ? 'fail' : '')}>{step.status === 'SUCCEEDED' ? <CheckCircle2 size={13}/> : failed ? <AlertCircle size={13}/> : <Clock3 size={13}/>}</span>
-        <div>
-          <b>{step.stepId}</b>
-          <small>{step.status}{step.failureClassification ? ` · ${step.failureClassification}` : ''}</small>
-          <small>{formatStepDate(step.startedAt)}{step.finishedAt != null ? ` → ${formatStepDate(step.finishedAt)}` : ''}</small>
-          {failed && run.errorMessage && <small className="step-error-message">{run.errorMessage}</small>}
-        </div>
-      </div>;
-    })}
-  </aside>;
+  return <div className="execution-flow-backdrop" onClick={onClose}>
+    <section className="execution-flow-modal" role="dialog" aria-modal="true" aria-label={t('executionDetail')} onClick={event => event.stopPropagation()}>
+      <header className="execution-flow-header">
+        <div><div className="eyebrow">{t('executionDetail')}</div><h2>{run.pipeline}</h2><p className="execution-flow-id">{run.id}</p></div>
+        <div className="execution-flow-header-actions"><Status status={run.status}/><button className="close-detail" onClick={onClose} aria-label={t('close')}><X size={17}/></button></div>
+      </header>
+      <div className="execution-flow-meta">
+        <div><small>{words.file}</small><b><FileText size={14}/>{run.sourceFile || '—'}</b></div>
+        <div><small>{words.requested}</small><b>{run.requestedAt}</b></div>
+        <div><small>{words.started}</small><b>{dateLabel(run.startedAt)}</b></div>
+        <div><small>{words.finished}</small><b>{dateLabel(run.finishedAt)}</b></div>
+      </div>
+      <div className="execution-flow-content">
+        <section className="flow-canvas">
+          <div className="flow-section-title"><div><h3>{words.flow}</h3><p>{language === 'es' ? 'Recorrido real de los datos por cada etapa' : language === 'fr' ? 'Parcours réel des données à travers chaque étape' : 'Actual data path through each processing stage'}</p></div><span className="flow-node-count">{steps.length}/{PIPELINE_NODES.length}</span></div>
+          <button className={`flow-source-node ${run.status === 'Failed' ? 'has-error' : ''}`} onClick={() => setSelectedNodeId('extract-cash')}>
+            <span className="flow-node-icon"><FileText size={18}/></span><span><b>{run.sourceFile || (language === 'es' ? 'Archivo CSV' : language === 'fr' ? 'Fichier CSV' : 'CSV file')}</b><small>{language === 'es' ? 'Entrada de datos' : language === 'fr' ? 'Entrée des données' : 'Data input'}</small></span>
+          </button>
+          {nodeStates.map((item, index) => {
+            const failed = item.status === 'FAILED';
+            const succeeded = ['SUCCEEDED', 'SUCCESS', 'COMPLETED'].includes(item.status);
+            const running = item.status === 'RUNNING';
+            const skipped = item.status === 'SKIPPED';
+            const stateClass = failed ? 'failed' : succeeded ? 'succeeded' : running ? 'running' : skipped ? 'skipped' : 'pending';
+            const Icon = failed ? AlertCircle : succeeded ? CheckCircle2 : running ? LoaderCircle : Clock3;
+            return <div className="flow-node-wrap" key={item.node.id}>
+              <div className={`flow-connector ${succeeded || failed || skipped ? stateClass : ''}`}><span/></div>
+              <button className={`flow-node ${stateClass} ${selectedNodeId === item.node.id ? 'selected' : ''}`} onClick={() => setSelectedNodeId(item.node.id)} aria-pressed={selectedNodeId === item.node.id}>
+                <span className="flow-node-number">{String(index + 1).padStart(2, '0')}</span>
+                <span className="flow-node-main"><b>{item.node.title[language]}</b><small>{item.node.description[language]}</small></span>
+                <span className="flow-node-status"><Icon size={15}/>{statusLabel(item.status, language)}</span>
+              </button>
+            </div>;
+          })}
+          <div className="flow-connector flow-end-connector"><span/></div>
+          <div className={`flow-output-node ${run.status === 'Succeeded' ? 'succeeded' : run.status === 'Failed' ? 'failed' : ''}`}>
+            <CheckCircle2 size={17}/><span><b>{language === 'es' ? 'Salida del pipeline' : language === 'fr' ? 'Sortie du pipeline' : 'Pipeline output'}</b><small>{run.status === 'Succeeded' ? (language === 'es' ? 'Resultado publicado' : language === 'fr' ? 'Résultat publié' : 'Output published') : run.status === 'Failed' ? (language === 'es' ? 'No se completó la publicación' : language === 'fr' ? 'Publication non terminée' : 'Publishing not completed') : words.pending}</small></span>
+          </div>
+        </section>
+        <aside className="flow-inspector">
+          <div className="flow-inspector-heading"><span>{words.selectedNode}</span><h3>{selected.node.title[language]}</h3><p>{selected.node.description[language]}</p></div>
+          <div className="flow-inspector-row"><small>{words.stepId}</small><b>{selected.node.id}</b></div>
+          <div className="flow-inspector-row"><small>{t('status')}</small><b>{statusLabel(selected.status, language)}</b></div>
+          <div className="flow-inspector-row"><small>{words.startTime}</small><b>{formatStepDate(selected.persisted?.startedAt) || words.unavailable}</b></div>
+          <div className="flow-inspector-row"><small>{words.endTime}</small><b>{formatStepDate(selected.persisted?.finishedAt) || words.unavailable}</b></div>
+          {stepsState === 'loading' && <p className="flow-inspector-note">{words.loading}</p>}
+          {stepsState === 'error' && <p className="flow-inspector-note error">{words.loadError}</p>}
+          {stepsState === 'loaded' && steps.length === 0 && <p className="flow-inspector-note">{words.noSteps}</p>}
+          {selected.status === 'FAILED' && <div className="flow-error-card"><b>{words.reason}</b><p>{translatedError || words.stepFailure}</p>{rawError && <details><summary>{words.technical}</summary><code>{rawError}</code></details>}</div>}
+          {run.failedStepId && <div className="flow-failure-marker"><AlertCircle size={15}/><span>{words.failedAt}: <b>{run.failedStepId}</b></span></div>}
+        </aside>
+      </div>
+    </section>
+  </div>;
 }
