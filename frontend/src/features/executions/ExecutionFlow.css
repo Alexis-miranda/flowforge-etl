@@ -83,3 +83,88 @@
 :root[data-theme="light"] .flow-failure-marker{color:#b34b44}
 @media(max-width:760px){.execution-flow-backdrop{padding:8px}.execution-flow-modal{max-height:98vh;border-radius:11px}.execution-flow-header{padding:17px}.execution-flow-meta{grid-template-columns:1fr 1fr;padding:13px 17px}.execution-flow-content{grid-template-columns:1fr;padding:14px;gap:12px}.flow-canvas{padding:12px}.flow-node-status{font-size:8px}.flow-inspector{order:2}}
 @media(max-width:420px){.execution-flow-header{align-items:flex-start}.execution-flow-header h2{font-size:17px}.execution-flow-header-actions{gap:6px;flex-direction:column-reverse;align-items:flex-end}.flow-node{gap:7px;padding:10px 8px}.flow-node-number{width:23px;height:23px}.flow-node-status{flex-direction:column;gap:2px}.execution-flow-meta{gap:13px}}
+
+
+/* Diagram-inspired pipeline styling: clear connected path and high-contrast states */
+.flow-canvas{
+  background:
+    radial-gradient(circle at 1px 1px,rgba(105,157,205,.22) 1px,transparent 0) 0 0/20px 20px,
+    linear-gradient(145deg,#07182a,#0a2036 58%,#091a2c);
+  border-color:#1d4166;
+}
+.flow-section-title h3{color:#d9edff}
+.flow-section-title p{color:#8eacc7}
+.flow-node-count{background:#071b30;border-color:#1d4b79;color:#9bc9f4}
+.flow-source-node,.flow-node{
+  background:linear-gradient(135deg,#092644,#0b3154);
+  border-color:#1f4e94;
+  box-shadow:0 5px 16px rgba(0,10,25,.22),inset 0 1px rgba(255,255,255,.035);
+}
+.flow-source-node b,.flow-node b,.flow-output-node b{color:#c6e4ff}
+.flow-source-node small,.flow-node small{color:#91b4d3}
+.flow-node-number{background:#0a1b30;color:#99ceff;border:1px solid #1c4773}
+.flow-node-status{color:#a8c7e3}
+.flow-node.selected{outline:2px solid #60b8ff;outline-offset:3px;box-shadow:0 0 0 5px rgba(58,151,224,.12)}
+.flow-node.succeeded{
+  background:linear-gradient(110deg,#102f28,#143c2c);
+  border-color:#267447;
+  box-shadow:0 5px 18px rgba(16,75,45,.18);
+}
+.flow-node.succeeded b,.flow-node.succeeded .flow-node-status,.flow-node.succeeded .flow-node-number{color:#65d889}
+.flow-node.succeeded .flow-node-number{background:#0c281e;border-color:#245b3c}
+.flow-node.failed{
+  background:linear-gradient(110deg,#3b1d26,#2c1c2a);
+  border-color:#bd454d;
+  box-shadow:0 5px 20px rgba(145,30,40,.2);
+}
+.flow-node.failed b,.flow-node.failed .flow-node-status,.flow-node.failed .flow-node-number{color:#ff8585}
+.flow-node.failed .flow-node-number{background:#351820;border-color:#87404a}
+.flow-node.running{background:linear-gradient(110deg,#382c16,#302719);border-color:#b88a3d}
+.flow-node.running b,.flow-node.running .flow-node-status{color:#f2c66e}
+.flow-node.skipped{background:#172333;border-color:#536477;border-style:dashed;opacity:.72}
+.flow-node.pending{background:linear-gradient(110deg,#0a2037,#0b2a49);border-color:#244e78}
+.flow-connector{height:34px;width:3px;background:#41617f}
+.flow-connector span{
+  width:8px;height:8px;left:-3px;bottom:0;
+  border-right:2px solid #8ab6dd;border-bottom:2px solid #8ab6dd;
+}
+.flow-connector.succeeded{background:#238451}
+.flow-connector.succeeded span{border-color:#58d184}
+.flow-connector.failed{background:#b8434d}
+.flow-connector.failed span{border-color:#ff8585}
+.flow-connector.skipped{background:#697687}
+.flow-output-node{background:linear-gradient(135deg,#092644,#0b3154);border-color:#315b83;color:#9bc9f4}
+.flow-output-node.succeeded{background:linear-gradient(110deg,#102f28,#143c2c);border-color:#267447;color:#65d889}
+.flow-output-node.failed{background:linear-gradient(110deg,#3b1d26,#2c1c2a);border-color:#bd454d;color:#ff8585}
+.flow-inspector{border-color:#1d4166;background:linear-gradient(160deg,#0d2032,#101d2b)}
+.flow-inspector-heading>span{color:#69bfff}
+.flow-inspector-heading h3{color:#d9edff}
+.flow-inspector-row b{color:#c6e4ff}
+:root[data-theme="light"] .flow-canvas{
+  background:radial-gradient(circle at 1px 1px,#c5d9e9 1px,transparent 0) 0 0/20px 20px,#f3f8fc;
+  border-color:#c6d9e8;
+}
+:root[data-theme="light"] .flow-section-title h3{color:#203c55}
+:root[data-theme="light"] .flow-section-title p{color:#66819a}
+:root[data-theme="light"] .flow-node-count{background:#edf5fb;border-color:#c6d9e8;color:#426786}
+:root[data-theme="light"] .flow-source-node,:root[data-theme="light"] .flow-node{
+  background:linear-gradient(135deg,#f5faff,#eaf4fc);
+  border-color:#9fc2e2;
+  box-shadow:0 4px 12px rgba(39,82,119,.08);
+}
+:root[data-theme="light"] .flow-source-node b,:root[data-theme="light"] .flow-node b,:root[data-theme="light"] .flow-output-node b{color:#234766}
+:root[data-theme="light"] .flow-source-node small,:root[data-theme="light"] .flow-node small{color:#5d7891}
+:root[data-theme="light"] .flow-node-number{background:#e2eff9;border-color:#bdd5e9;color:#37658d}
+:root[data-theme="light"] .flow-node.succeeded{background:#e8f8ee;border-color:#75c497}
+:root[data-theme="light"] .flow-node.succeeded b,:root[data-theme="light"] .flow-node.succeeded .flow-node-status,:root[data-theme="light"] .flow-node.succeeded .flow-node-number{color:#17683b}
+:root[data-theme="light"] .flow-node.failed{background:#fff0ef;border-color:#e49a96}
+:root[data-theme="light"] .flow-node.failed b,:root[data-theme="light"] .flow-node.failed .flow-node-status,:root[data-theme="light"] .flow-node.failed .flow-node-number{color:#a52d32}
+:root[data-theme="light"] .flow-node.running{background:#fff7e7;border-color:#e3c47e}
+:root[data-theme="light"] .flow-node.running b,:root[data-theme="light"] .flow-node.running .flow-node-status{color:#805b17}
+:root[data-theme="light"] .flow-node.pending{background:#edf5fc;border-color:#b7cfe4}
+:root[data-theme="light"] .flow-node.skipped{background:#f0f2f5;border-color:#b9c2cc}
+:root[data-theme="light"] .flow-output-node{background:#edf5fc;border-color:#b7cfe4;color:#426786}
+:root[data-theme="light"] .flow-output-node.succeeded{background:#e8f8ee;border-color:#75c497;color:#17683b}
+:root[data-theme="light"] .flow-output-node.failed{background:#fff0ef;border-color:#e49a96;color:#a52d32}
+:root[data-theme="light"] .flow-inspector{background:#fff;border-color:#cbdce9}
+:root[data-theme="light"] .flow-inspector-heading h3,:root[data-theme="light"] .flow-inspector-row b{color:#234766}
