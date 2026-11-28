@@ -117,6 +117,15 @@ public class PipelineExecutor {
         Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
         Integer validRecords = context.get("cash.validRecords", Integer.class);
         if (rejectedRecords != null && rejectedRecords > 0
+                && validRecords != null && validRecords == 0) {
+            String error = "Cash validation rejected all "
+                    + rejectedRecords + " record(s); no valid records were available to publish";
+            execution.fail();
+            notifyStatus(pipeline.id(), execution.status());
+            return persistence.persistResult(toResult(
+                    execution, "validate-cash", error, history, context));
+        }
+        if (rejectedRecords != null && rejectedRecords > 0
                 && validRecords != null && validRecords > 0) {
             execution.completePartiallySuccessfully();
         } else {
