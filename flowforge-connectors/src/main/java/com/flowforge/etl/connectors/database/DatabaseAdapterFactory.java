@@ -6,6 +6,7 @@ import com.flowforge.etl.connectors.database.postgresql.PostgresPipelineExecutio
 import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionLeaseRepository;
 import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRepository;
 import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRequestOutbox;
+import com.flowforge.etl.core.execution.FailureClassification;
 import com.flowforge.etl.core.repository.PipelineExecutionLeaseRepository;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -42,6 +43,32 @@ public final class DatabaseAdapterFactory {
             case POSTGRESQL -> com.flowforge.etl.connectors.database.postgresql.PostgresConnectionFactory.openConnection();
             case SQLSERVER -> com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory.openConnection();
         };
+    }
+
+    public static FailureClassification classify(java.sql.SQLException exception) {
+        if (providerFromEnvironment() == Provider.SQLSERVER) {
+            return com.flowforge.etl.connectors.database.sqlserver.SqlServerFailureClassifier.classify(exception);
+        }
+        if (exception == null) return FailureClassification.UNCLASSIFIED;
+        boolean retryable = false;
+        java.util.Set<java.sql.SQLException> visited =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (java.sql.SQLException current = exception;
+             current != null && visited.add(current);
+             current = current.getNextException()) {
+            String state = current.getSQLState();
+            if (state != null && state.startsWith("28")) {
+                return FailureClassification.REQUIRES_HUMAN_INTERVENTION;
+            }
+            if ("23505".equals(state)) {
+                return FailureClassification.REQUIRES_HUMAN_INTERVENTION;
+            }
+            if (state != null && (state.startsWith("08")
+                    || state.startsWith("40") || "57P01".equals(state))) {
+                retryable = true;
+            }
+        }
+        return retryable ? FailureClassification.RETRYABLE : FailureClassification.UNCLASSIFIED;
     }
 
     public static String schemaPrefix() {
