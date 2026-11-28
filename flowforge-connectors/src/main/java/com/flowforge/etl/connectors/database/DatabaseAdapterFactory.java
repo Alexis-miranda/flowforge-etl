@@ -30,6 +30,13 @@ public final class DatabaseAdapterFactory {
         };
     }
 
+    public static boolean isConfigured() {
+        return switch (providerFromEnvironment()) {
+            case POSTGRESQL -> com.flowforge.etl.connectors.database.postgresql.PostgresConnectionFactory.isConfigured();
+            case SQLSERVER -> com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory.isConfigured();
+        };
+    }
+
     public static java.sql.Connection openConnection() throws java.sql.SQLException {
         return switch (providerFromEnvironment()) {
             case POSTGRESQL -> com.flowforge.etl.connectors.database.postgresql.PostgresConnectionFactory.openConnection();
