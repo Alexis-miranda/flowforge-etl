@@ -83,7 +83,7 @@ function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
   translated = translated.replace(/Missing required field/gi, words.missingField);
   translated = translated.replace(/Invalid record/gi, words.invalidRecord);
   translated = translated.replace(/No se pudo subir el CSV\./gi, language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'No se pudo subir el CSV.');
-  if (translated === message && /^(Error|Exception|Failed|Connection refused)/i.test(message)) return words.genericError;
+  if (translated === message) return words.unknown;
   return translated;
 }
 
