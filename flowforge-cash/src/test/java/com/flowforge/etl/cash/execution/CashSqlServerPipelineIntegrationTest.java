@@ -171,7 +171,10 @@ class CashSqlServerPipelineIntegrationTest {
             PipelineExecutor executor = new PipelineExecutor(executors);
             PipelineExecutionResult result = executor.execute(pipeline);
 
-            assertEquals(PipelineStatus.SUCCEEDED, result.status());
+            assertEquals(PipelineStatus.PARTIAL_SUCCESS, result.status());
+            assertEquals(4, result.totalRecords());
+            assertEquals(2, result.validRecords());
+            assertEquals(2, result.rejectedRecords());
 
             // Verify the durable delivery record and its publication status.
             Path frontOutput;
