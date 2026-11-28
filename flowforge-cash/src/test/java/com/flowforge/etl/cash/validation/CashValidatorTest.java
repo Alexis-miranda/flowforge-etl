@@ -244,6 +244,84 @@ class CashValidatorTest {
         );
     }
 
+    @Test
+    void shouldAcceptIso4217CurrenciesBeyondTheFormerFourCurrencyAllowlist() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("JPY"),
+                cashRecordWithCurrency("CAD"),
+                cashRecordWithCurrency("AUD")
+        ));
+
+        validator.execute(step, context);
+
+        assertEquals(3, context.get("valid", List.class).size());
+        assertTrue(context.get("rejected", List.class).isEmpty());
+    }
+
+    @Test
+    void shouldRejectNonIsoCurrencyCodesWhenStrictValidationIsEnabled() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected",
+                "failOnRejected", "true"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("USD"),
+                cashRecordWithCurrency("XYZ"),
+                cashRecordWithCurrency("ABC")
+        ));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> validator.execute(step, context)
+        );
+
+        assertTrue(exception.getMessage().contains("row 2: Unsupported currency: XYZ"));
+        assertTrue(exception.getMessage().contains("row 3: Unsupported currency: ABC"));
+        assertEquals(1, context.get("valid", List.class).size());
+        assertEquals(2, context.get("rejected", List.class).size());
+    }
+
+    @Test
+    void shouldRejectUnknownCurrencyInConfiguredAllowlist() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected",
+                "allowedCurrencies", "EUR,XYZ"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(cashRecordWithCurrency("EUR")));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> validator.execute(step, context)
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "not a recognized ISO 4217 code: XYZ"));
+    }
+
+    private Map<String, String> cashRecordWithCurrency(String currency) {
+        return Map.of(
+                "accountCode", "ACC001",
+                "adjustmentId", "ADJ001",
+                "currency", currency,
+                "amount", "10.00"
+        );
+    }
+
     private Map<String, String> cashRecord(String amount) {
         return Map.of(
                 "accountCode", "ACC001",
