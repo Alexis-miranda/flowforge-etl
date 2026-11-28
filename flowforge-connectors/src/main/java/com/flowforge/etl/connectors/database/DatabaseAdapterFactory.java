@@ -76,7 +76,7 @@ public final class DatabaseAdapterFactory {
     }
 
     public static String utcNowExpression() {
-        return providerFromEnvironment() == Provider.POSTGRESQL ? "CURRENT_TIMESTAMP" : "SYSUTCDATETIME()";
+        return providerFromEnvironment() == Provider.POSTGRESQL ? "clock_timestamp()" : "SYSUTCDATETIME()";
     }
 
     public static PipelineExecutionRepository executionRepository() {
