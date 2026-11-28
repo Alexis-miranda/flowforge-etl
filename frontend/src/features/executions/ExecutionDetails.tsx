@@ -16,6 +16,16 @@ type PersistedStep = {
   errorMessage?: string | null;
 };
 
+type RejectedCashRow = {
+  sourceRowNumber: number;
+  accountCode?: string | null;
+  adjustmentId?: string | null;
+  currency?: string | null;
+  amount?: string | null;
+  rawRecord?: string | null;
+  rejectionReason: string;
+};
+
 type ExecutionDetailsProps = { run: Run; onClose: () => void };
 
 type NodeDefinition = { id: string; title: Record<'en' | 'es' | 'fr', string>; description: Record<'en' | 'es' | 'fr', string> };
@@ -37,6 +47,7 @@ const copy = {
     succeeded: 'Completed', partialSuccess: 'Partial success', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
     recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records',
     validBranch: 'VALID BRANCH', rejectedBranch: 'REJECTED BRANCH', validRoute: 'Continue through prepare, persist and publish', rejectedRoute: 'Saved in CashRejected with row number and rejection reason',
+    reviewRejectedRows: 'Review rejected rows', rowNumber: 'Row', account: 'Account', adjustment: 'Adjustment', rejectionReason: 'Rejection reason', rawRow: 'Original row data',
     genericError: 'The execution could not be completed.', unknown: 'The backend returned an error that has no translated description yet.',
     validationFailed: 'Cash validation failed', invalidRecords: 'invalid record(s)', unsupportedCurrency: 'Unsupported currency',
     invalidAmount: 'Invalid amount', missingField: 'Missing required field', invalidRecord: 'Invalid record',
@@ -50,6 +61,7 @@ const copy = {
     succeeded: 'Completado', partialSuccess: 'Éxito parcial', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
     recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados',
     validBranch: 'RAMA VÁLIDA', rejectedBranch: 'RAMA DE RECHAZOS', validRoute: 'Continúan por preparación, persistencia y publicación', rejectedRoute: 'Guardados en CashRejected con número de fila y motivo del rechazo',
+    reviewRejectedRows: 'Ver registros rechazados', rowNumber: 'Fila', account: 'Cuenta', adjustment: 'Ajuste', rejectionReason: 'Motivo del rechazo', rawRow: 'Datos originales de la fila',
     genericError: 'No se pudo completar la ejecución.', unknown: 'El backend devolvió un error cuya descripción todavía no está traducida.',
     validationFailed: 'La validación de caja ha fallado', invalidRecords: 'registro(s) no válido(s)', unsupportedCurrency: 'Moneda no admitida',
     invalidAmount: 'Importe no válido', missingField: 'Falta un campo obligatorio', invalidRecord: 'Registro no válido',
@@ -63,6 +75,7 @@ const copy = {
     succeeded: 'Terminé', partialSuccess: 'Succès partiel', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
     recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés',
     validBranch: 'BRANCHE VALIDE', rejectedBranch: 'BRANCHE DES REJETS', validRoute: 'Continuent vers la préparation, la persistance et la publication', rejectedRoute: 'Enregistrés dans CashRejected avec le numéro de ligne et le motif du rejet',
+    reviewRejectedRows: 'Voir les lignes rejetées', rowNumber: 'Ligne', account: 'Compte', adjustment: 'Ajustement', rejectionReason: 'Motif du rejet', rawRow: 'Données originales de la ligne',
     genericError: 'L’exécution n’a pas pu aboutir.', unknown: 'Le backend a renvoyé une erreur dont la description n’est pas encore traduite.',
     validationFailed: 'Échec de la validation des données de caisse', invalidRecords: 'enregistrement(s) invalide(s)', unsupportedCurrency: 'Devise non prise en charge',
     invalidAmount: 'Montant invalide', missingField: 'Champ obligatoire manquant', invalidRecord: 'Enregistrement invalide',
@@ -111,12 +124,33 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const words = copy[language];
   const [steps, setSteps] = useState<PersistedStep[]>([]);
   const [stepsState, setStepsState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [rejectedRows, setRejectedRows] = useState<RejectedCashRow[]>([]);
+  const [rejectedRowsState, setRejectedRowsState] = useState<'loading' | 'loaded' | 'error'>('loaded');
   const [selectedNodeId, setSelectedNodeId] = useState(run.failedStepId || 'extract-cash');
 
   useEffect(() => {
     const controller = new AbortController();
     setStepsState('loading');
     setSelectedNodeId(run.failedStepId || 'extract-cash');
+    if ((run.rejectedRecords ?? 0) > 0) {
+      setRejectedRowsState('loading');
+      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/rejected-records`, { signal: controller.signal })
+        .then(response => {
+          if (!response.ok) throw new Error(`API responded ${response.status}`);
+          return response.json();
+        })
+        .then(payload => {
+          setRejectedRows(Array.isArray(payload.records) ? payload.records : []);
+          setRejectedRowsState('loaded');
+        })
+        .catch(error => {
+          if (!(error instanceof Error) || error.name !== 'AbortError') setRejectedRowsState('error');
+        });
+    } else {
+      setRejectedRows([]);
+      setRejectedRowsState('loaded');
+    }
+
     fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/steps`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error(`API responded ${response.status}`);
@@ -130,7 +164,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
       });
     return () => controller.abort();
-  }, [run.id, run.failedStepId]);
+  }, [run.id, run.failedStepId, run.rejectedRecords]);
 
   const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
     const persisted = steps.find(step => step.stepId === node.id);
@@ -194,7 +228,22 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
               </button>
               {item.node.id === 'validate-cash' && run.totalRecords !== undefined && run.totalRecords > 0 && <div className="flow-branch-grid">
                 <div className="flow-branch-card valid"><b>{words.validBranch}</b><strong>{run.validRecords ?? 0}</strong><small>{words.validRoute}</small></div>
-                <div className="flow-branch-card rejected"><b>{words.rejectedBranch}</b><strong>{run.rejectedRecords ?? 0}</strong><small>{words.rejectedRoute}</small></div>
+                <div className="flow-branch-card rejected">
+                  <b>{words.rejectedBranch}</b><strong>{run.rejectedRecords ?? 0}</strong><small>{words.rejectedRoute}</small>
+                  {(run.rejectedRecords ?? 0) > 0 && <details className="flow-rejected-details">
+                    <summary>{words.reviewRejectedRows}</summary>
+                    {rejectedRowsState === 'loading' && <small>{words.loading}</small>}
+                    {rejectedRowsState === 'error' && <small>{words.loadError}</small>}
+                    {rejectedRows.map(record => <div className="flow-rejected-row" key={record.sourceRowNumber}>
+                      <b>{words.rowNumber} {record.sourceRowNumber}</b>
+                      <span>{words.account}: {record.accountCode || '—'}</span>
+                      <span>{words.adjustment}: {record.adjustmentId || '—'}</span>
+                      <span>{record.currency || '—'} · {record.amount || '—'}</span>
+                      <strong>{record.rejectionReason}</strong>
+                      {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
+                    </div>)}
+                  </details>}
+                </div>
               </div>}
             </div>;
           })}
