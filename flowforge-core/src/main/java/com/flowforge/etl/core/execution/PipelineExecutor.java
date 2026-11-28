@@ -114,7 +114,14 @@ public class PipelineExecutor {
                     history.records().get(history.records().size() - 1));
         }
         context.assertLeaseValid();
-        execution.completeSuccessfully();
+        Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
+        Integer validRecords = context.get("cash.validRecords", Integer.class);
+        if (rejectedRecords != null && rejectedRecords > 0
+                && validRecords != null && validRecords > 0) {
+            execution.completePartiallySuccessfully();
+        } else {
+            execution.completeSuccessfully();
+        }
         notifyStatus(pipeline.id(), execution.status());
         return persistence.persistResult(toResult(execution, null, null, history));
     }
