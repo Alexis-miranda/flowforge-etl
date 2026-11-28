@@ -134,7 +134,11 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
 
   const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
     const persisted = steps.find(step => step.stepId === node.id);
-    if (persisted) return { node, status: persisted.status.toUpperCase(), persisted };
+    const allRowsRejected = run.status === 'Failed'
+      && run.failedStepId === node.id
+      && run.validRecords === 0
+      && (run.rejectedRecords ?? 0) > 0;
+    if (persisted) return { node, status: allRowsRejected ? 'FAILED' : persisted.status.toUpperCase(), persisted };
     const failedIndex = PIPELINE_NODES.findIndex(item => item.id === run.failedStepId);
     if (run.status === 'Failed' && failedIndex >= 0 && index > failedIndex) return { node, status: 'SKIPPED', persisted: undefined };
     return { node, status: 'PENDING', persisted: undefined };
