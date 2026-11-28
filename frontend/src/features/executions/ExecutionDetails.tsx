@@ -27,7 +27,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         setStepsState('loaded');
       })
       .catch(error => {
-        if (error.name !== 'AbortError') setStepsState('error');
+        if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
       });
     return () => controller.abort();
   }, [run.id]);
