@@ -10,4 +10,6 @@ export type Run = {
   finishedAt: string | null;
   status: RunStatus;
   errorMessage?: string | null;
+  sourceFile?: string | null;
+  failedStepId?: string | null;
 };
