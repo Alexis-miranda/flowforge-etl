@@ -81,9 +81,13 @@ export default function Dashboard() {
       body: file
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || 'No se pudo subir el CSV.');
+    if (!response.ok) throw new Error(payload.error || (language === 'es' ? 'No se pudo subir el CSV.' : language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'Could not upload the CSV file.'));
     setModal(false);
-    setNotice(`CSV recibido. Ejecución ${payload.executionId} encolada.`);
+    setNotice(language === 'es'
+      ? `CSV recibido. Ejecución ${payload.executionId} encolada.`
+      : language === 'fr'
+        ? `CSV reçu. Exécution ${payload.executionId} mise en file.`
+        : `CSV received. Execution ${payload.executionId} queued.`);
     await refreshExecutions();
   };
 
@@ -93,7 +97,7 @@ export default function Dashboard() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flowforge</span><small>ETL</small></div>
       <div className="sidebar-bottom">
-        <div className="connection"><span className="online-dot"/><div><b>FlowForge API</b><small>{apiState === 'connected' ? 'Conectada' : apiState === 'loading' ? 'Conectando…' : 'Sin conexión'}</small></div></div>
+        <div className="connection"><span className="online-dot"/><div><b>FlowForge API</b><small>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando…' : language === 'fr' ? 'Connexion…' : 'Connecting…') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</small></div></div>
       </div>
     </aside>
     <main className="main">
@@ -116,10 +120,10 @@ export default function Dashboard() {
           <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>
         </div>
         <div className="panel" style={{ padding: '14px 18px', marginBottom: 14 }}>
-          <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : 'Connection failed. Check that the Java API is running.')}</p></div><span className={`health-pill api-${apiState}`}>{apiState === 'connected' ? 'Conectada' : apiState === 'loading' ? 'Conectando' : 'Sin conexión'}</span></div>
+          <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : language === 'fr' ? 'Connexion à l’API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : language === 'fr' ? 'Données récupérées depuis /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : language === 'fr' ? 'Connexion à FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : language === 'fr' ? 'Connexion impossible. Vérifiez que l’API Java est démarrée.' : 'Could not connect. Check that the Java API is running.')}</p></div><span className={`health-pill api-${apiState}`}>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando' : language === 'fr' ? 'Connexion' : 'Connecting') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</span></div>
         </div>
         <ExecutionsTable runs={filtered} filter={filter} query={query} selectedRunId={selected?.id ?? null} onFilterChange={setFilter} onQueryChange={setQuery} onSelectRun={setSelected}/>
-        <footer>FlowForge ETL <span>•</span>{language === 'es' ? 'Actualización automática cada 5 segundos' : 'Auto-refresh every 5 seconds'}</footer>
+        <footer>FlowForge ETL <span>•</span>{language === 'es' ? 'Actualización automática cada 5 segundos' : language === 'fr' ? 'Actualisation automatique toutes les 5 secondes' : 'Auto-refresh every 5 seconds'}</footer>
       </div>
     </main>
     {selected && <ExecutionDetails run={selected} onClose={() => setSelected(null)}/>}
