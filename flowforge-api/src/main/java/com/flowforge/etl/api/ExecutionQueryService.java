@@ -84,7 +84,10 @@ public final class ExecutionQueryService {
                 snapshot.startedAt(),
                 snapshot.finishedAt(),
                 requestedAt,
-                sourceFile);
+                sourceFile,
+                snapshot.totalRecords(),
+                snapshot.validRecords(),
+                snapshot.rejectedRecords());
     }
 
     private static ExecutionStatus queuedStatus(PipelineExecutionRequestStatus request) {
@@ -98,7 +101,8 @@ public final class ExecutionQueryService {
                 null,
                 null,
                 request.requestedAt(),
-                request.sourceFile());
+                request.sourceFile(),
+                0, 0, 0);
     }
 
     public record ExecutionStatus(
@@ -110,7 +114,10 @@ public final class ExecutionQueryService {
             Instant startedAt,
             Instant finishedAt,
             Instant requestedAt,
-            String sourceFile) { }
+            String sourceFile,
+            int totalRecords,
+            int validRecords,
+            int rejectedRecords) { }
 
     public record ExecutionSteps(
             String executionId,
