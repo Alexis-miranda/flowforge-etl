@@ -15,12 +15,16 @@ ALTER TABLE public.etlexecution
 ALTER TABLE public.etlexecution
     DROP CONSTRAINT IF EXISTS etlexecution_check;
 ALTER TABLE public.etlexecution
+    DROP CONSTRAINT IF EXISTS etlexecution_record_counts_check;
+ALTER TABLE public.etlexecution
     ADD CONSTRAINT etlexecution_record_counts_check
     CHECK (totalrecords >= 0 AND validrecords >= 0 AND rejectedrecords >= 0
         AND totalrecords = validrecords + rejectedrecords);
 
 ALTER TABLE public.etlexecution
     DROP CONSTRAINT IF EXISTS etlexecution_check1;
+ALTER TABLE public.etlexecution
+    DROP CONSTRAINT IF EXISTS etlexecution_terminal_timestamp_check;
 ALTER TABLE public.etlexecution
     ADD CONSTRAINT etlexecution_terminal_timestamp_check
     CHECK (
