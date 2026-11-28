@@ -400,3 +400,33 @@
 }
 :root[data-theme="light"] .flow-connector{background:#7da4c4}
 :root[data-theme="light"] .flow-connector span{border-color:#477da8}
+
+
+/* Two explicit outcomes leaving the validation stage. */
+.flow-record-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 auto 14px;max-width:430px}
+.flow-record-summary>div{display:flex;flex-direction:column;gap:4px;padding:9px 11px;border:1px solid #29445a;border-radius:9px;background:#0b2033}
+.flow-record-summary small{font-size:9px;color:#9ab4c9}
+.flow-record-summary b{font-size:18px;color:#d9edff;font-variant-numeric:tabular-nums}
+.flow-record-summary .valid{border-color:#286c59;background:#102c25}
+.flow-record-summary .valid b{color:#65d889}
+.flow-record-summary .rejected{border-color:#8c4247;background:#321d27}
+.flow-record-summary .rejected b{color:#ff8585}
+.flow-branch-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(100%,430px);margin:10px auto 3px}
+.flow-branch-card{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px;border:1px solid;border-radius:9px;background:#101e2b}
+.flow-branch-card:before{content:"";position:absolute;left:50%;top:-12px;height:11px;border-left:2px solid currentColor;opacity:.8}
+.flow-branch-card b{font-size:9px;letter-spacing:.6px}
+.flow-branch-card strong{font-size:19px;font-variant-numeric:tabular-nums}
+.flow-branch-card small{font-size:9px;line-height:1.4;color:#a5b5c2}
+.flow-branch-card.valid{color:#65d889;border-color:#286c59;background:linear-gradient(145deg,#102f28,#12251f)}
+.flow-branch-card.rejected{color:#ff8585;border-color:#8c4247;background:linear-gradient(145deg,#3b1d26,#291a24)}
+:root[data-theme="light"] .flow-record-summary>div{background:#f5f9fb;border-color:#d6e1e8}
+:root[data-theme="light"] .flow-record-summary small{color:#667b8d}
+:root[data-theme="light"] .flow-record-summary b{color:#263747}
+:root[data-theme="light"] .flow-record-summary .valid{background:#effaf4;border-color:#a9ddc8}
+:root[data-theme="light"] .flow-record-summary .valid b{color:#18794e}
+:root[data-theme="light"] .flow-record-summary .rejected{background:#fff3f2;border-color:#efc2be}
+:root[data-theme="light"] .flow-record-summary .rejected b{color:#b34b44}
+:root[data-theme="light"] .flow-branch-card.valid{background:#effaf4;border-color:#a9ddc8;color:#18794e}
+:root[data-theme="light"] .flow-branch-card.rejected{background:#fff3f2;border-color:#efc2be;color:#b34b44}
+:root[data-theme="light"] .flow-branch-card small{color:#657888}
+@media(max-width:420px){.flow-record-summary{gap:5px}.flow-record-summary>div{padding:8px}.flow-record-summary small{font-size:8px}.flow-branch-grid{gap:6px}.flow-branch-card{padding:8px}}
