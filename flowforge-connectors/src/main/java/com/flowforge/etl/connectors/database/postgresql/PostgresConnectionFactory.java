@@ -13,7 +13,9 @@ public final class PostgresConnectionFactory {
     private PostgresConnectionFactory() { }
 
     public static boolean isConfigured() {
-        return isSet(JDBC_URL_ENV) && isSet(USER_ENV) && isSet(PASSWORD_ENV);
+        String url = System.getenv(JDBC_URL_ENV);
+        return url != null && url.startsWith("jdbc:postgresql:")
+                && isSet(USER_ENV) && isSet(PASSWORD_ENV);
     }
 
     public static Connection openConnection() throws SQLException {
