@@ -33,14 +33,16 @@ public final class SqlServerPipelineExecutionRepository
     private static final String INSERT_SQL = """
             INSERT INTO dbo.ETLExecution
                 (ExecutionId, PipelineId, Status, FailedStepId,
-                 ErrorMessage, StartedAt, FinishedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ErrorMessage, StartedAt, FinishedAt, TotalRecords,
+                 ValidRecords, RejectedRecords)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE_RUNNING_SQL = """
             UPDATE dbo.ETLExecution
             SET Status = ?, FailedStepId = ?, ErrorMessage = ?,
-                StartedAt = ?, FinishedAt = ?
+                StartedAt = ?, FinishedAt = ?, TotalRecords = ?,
+                ValidRecords = ?, RejectedRecords = ?
             WHERE ExecutionId = ?
               AND PipelineId = ?
               AND Status = 'RUNNING'
@@ -56,36 +58,41 @@ public final class SqlServerPipelineExecutionRepository
           AND (ErrorMessage = ? OR (ErrorMessage IS NULL AND ? IS NULL))
           AND StartedAt = ?
           AND FinishedAt = ?
+          AND TotalRecords = ? AND ValidRecords = ? AND RejectedRecords = ?
         """;
 
     private static final String FIND_SNAPSHOT_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE ExecutionId = ?
             """;
     private static final String FIND_SNAPSHOTS_BY_PIPELINE_SQL = """
         SELECT ExecutionId, PipelineId, Status, FailedStepId,
-               ErrorMessage, StartedAt, FinishedAt
+               ErrorMessage, StartedAt, FinishedAt,
+               TotalRecords, ValidRecords, RejectedRecords
         FROM dbo.ETLExecution
         WHERE PipelineId = ?
         ORDER BY StartedAt DESC
         """;
     private static final String FIND_RESULTS_BY_PIPELINE_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE PipelineId = ?
-              AND Status IN ('SUCCEEDED', 'FAILED')
+              AND Status IN ('SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')
             ORDER BY StartedAt DESC
             """;
 
     private static final String FIND_RESULT_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE ExecutionId = ?
-              AND Status IN ('SUCCEEDED', 'FAILED')
+              AND Status IN ('SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')
             """;
 
     @Override
@@ -154,8 +161,11 @@ public final class SqlServerPipelineExecutionRepository
             statement.setString(3, snapshot.errorMessage());
             statement.setTimestamp(4, Timestamp.from(snapshot.startedAt()));
             setFinishedAt(statement, 5, snapshot.finishedAt());
-            statement.setString(6, snapshot.executionId());
-            statement.setString(7, snapshot.pipelineId());
+            statement.setInt(6, snapshot.totalRecords());
+            statement.setInt(7, snapshot.validRecords());
+            statement.setInt(8, snapshot.rejectedRecords());
+            statement.setString(9, snapshot.executionId());
+            statement.setString(10, snapshot.pipelineId());
 
             int updated = statement.executeUpdate();
             if (updated != 1) {
@@ -195,6 +205,9 @@ public final class SqlServerPipelineExecutionRepository
                     8, Timestamp.from(result.startedAt()));
             statement.setTimestamp(
                     9, Timestamp.from(result.finishedAt()));
+            statement.setInt(10, result.totalRecords());
+            statement.setInt(11, result.validRecords());
+            statement.setInt(12, result.rejectedRecords());
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next() || resultSet.getInt(1) != 1) {
@@ -327,6 +340,9 @@ public final class SqlServerPipelineExecutionRepository
         statement.setString(5, snapshot.errorMessage());
         statement.setTimestamp(6, Timestamp.from(snapshot.startedAt()));
         setFinishedAt(statement, 7, snapshot.finishedAt());
+        statement.setInt(8, snapshot.totalRecords());
+        statement.setInt(9, snapshot.validRecords());
+        statement.setInt(10, snapshot.rejectedRecords());
     }
 
     private static void setFinishedAt(
@@ -353,7 +369,10 @@ public final class SqlServerPipelineExecutionRepository
                 resultSet.getString("FailedStepId"),
                 resultSet.getString("ErrorMessage"),
                 resultSet.getTimestamp("StartedAt").toInstant(),
-                finishedAt == null ? null : finishedAt.toInstant());
+                finishedAt == null ? null : finishedAt.toInstant(),
+                resultSet.getInt("TotalRecords"),
+                resultSet.getInt("ValidRecords"),
+                resultSet.getInt("RejectedRecords"));
     }
 
     private static PipelineExecutionResult readResult(
@@ -368,7 +387,10 @@ public final class SqlServerPipelineExecutionRepository
                 resultSet.getString("FailedStepId"),
                 resultSet.getString("ErrorMessage"),
                 resultSet.getTimestamp("StartedAt").toInstant(),
-                finishedAt == null ? null : finishedAt.toInstant());
+                finishedAt == null ? null : finishedAt.toInstant(),
+                resultSet.getInt("TotalRecords"),
+                resultSet.getInt("ValidRecords"),
+                resultSet.getInt("RejectedRecords"));
     }
 
 
