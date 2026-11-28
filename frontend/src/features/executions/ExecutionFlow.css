@@ -331,3 +331,72 @@
   .flow-node-icon{width:44px;height:44px;flex-basis:44px}
   .flow-connector{height:32px}
 }
+
+
+/* Compact vertical flow: smaller cards and explicit downward arrow connectors */
+.flow-canvas{padding:18px 22px}
+.flow-section-title{margin-bottom:16px}
+.flow-source-node,.flow-node,.flow-output-node{
+  width:min(100%,440px);
+  max-width:440px;
+  min-height:0;
+  border-radius:12px;
+  box-shadow:0 4px 12px rgba(0,8,20,.16);
+}
+.flow-source-node{padding:10px 14px;gap:11px}
+.flow-node-icon{width:36px;height:36px;flex-basis:36px;border-radius:10px}
+.flow-source-node b,.flow-output-node b{font-size:12px}
+.flow-source-node small,.flow-output-node small{font-size:9px}
+.flow-node-wrap{width:100%;flex-direction:column;align-items:center}
+.flow-connector{
+  height:25px;
+  width:2px;
+  flex:0 0 25px;
+  background:#6485a2;
+  border-radius:0;
+  margin:0 auto;
+}
+.flow-connector span{
+  width:8px;height:8px;
+  left:-3px;bottom:0;
+  border-right:2px solid #b6d9f5;
+  border-bottom:2px solid #b6d9f5;
+}
+.flow-node{
+  padding:11px 14px;
+  gap:12px;
+  min-height:76px;
+  border-radius:12px;
+}
+.flow-node:before,.flow-node:after{width:7px;height:7px}
+.flow-node-icon-wrap{
+  width:39px;height:39px;flex-basis:39px;
+  border-radius:10px;
+}
+.flow-node-main{gap:3px}
+.flow-node-kicker{font-size:8px;letter-spacing:1px}
+.flow-node-main b{font-size:12px;line-height:1.25}
+.flow-node-main small{font-size:9px;line-height:1.35}
+.flow-node-status{min-width:0;padding:5px 8px;font-size:8px;gap:4px}
+.flow-end-connector{height:25px;flex-basis:25px}
+.flow-output-node{padding:10px 14px;gap:11px}
+.flow-output-node>svg{width:28px;height:28px;padding:6px;border-radius:9px}
+.flow-node.selected{outline-offset:2px;box-shadow:0 0 0 4px rgba(65,158,225,.1),0 4px 12px rgba(0,8,20,.16)}
+@media(max-width:760px){
+  .flow-canvas{padding:14px}
+  .flow-node{min-height:68px;padding:10px 12px;gap:9px}
+  .flow-node-icon-wrap{width:34px;height:34px;flex-basis:34px}
+  .flow-node-main b{font-size:11px}
+  .flow-node-main small{font-size:9px}
+  .flow-node-status{padding:4px 7px;font-size:8px}
+  .flow-connector{height:21px;flex-basis:21px}
+}
+@media(max-width:520px){
+  .flow-node{display:grid;grid-template-columns:36px minmax(0,1fr);gap:7px 10px;min-height:0;padding:10px}
+  .flow-node-icon-wrap{grid-row:1 / span 2;width:34px;height:34px;flex-basis:34px}
+  .flow-node-status{grid-column:2;justify-self:start}
+  .flow-source-node{min-height:0;padding:10px}
+  .flow-node-icon{width:34px;height:34px;flex-basis:34px}
+}
+:root[data-theme="light"] .flow-connector{background:#7da4c4}
+:root[data-theme="light"] .flow-connector span{border-color:#477da8}
