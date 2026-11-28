@@ -24,7 +24,17 @@ public record PipelineExecutionSnapshot(
         String failedStepId,
         String errorMessage,
         Instant startedAt,
-        Instant finishedAt) {
+        Instant finishedAt,
+        int totalRecords,
+        int validRecords,
+        int rejectedRecords) {
+
+    public PipelineExecutionSnapshot(
+            String executionId, String pipelineId, PipelineStatus status,
+            String failedStepId, String errorMessage, Instant startedAt, Instant finishedAt) {
+        this(executionId, pipelineId, status, failedStepId, errorMessage,
+                startedAt, finishedAt, 0, 0, 0);
+    }
 
     public PipelineExecutionSnapshot {
         if (executionId == null || executionId.isBlank()) {
@@ -40,6 +50,11 @@ public record PipelineExecutionSnapshot(
         if (status == null) {
             throw new IllegalArgumentException(
                     "Pipeline status must not be null");
+        }
+
+        if (totalRecords < 0 || validRecords < 0 || rejectedRecords < 0
+                || totalRecords != validRecords + rejectedRecords) {
+            throw new IllegalArgumentException("Execution record counts are invalid");
         }
 
         if (startedAt == null) {
