@@ -1,4 +1,4 @@
-export type RunStatus = 'Queued' | 'Dispatched' | 'Running' | 'Succeeded' | 'Failed';
+export type RunStatus = 'Queued' | 'Dispatched' | 'Running' | 'Succeeded' | 'PartialSuccess' | 'Failed';
 
 export type ExecutionFilter = 'All runs' | RunStatus;
 
@@ -12,4 +12,7 @@ export type Run = {
   errorMessage?: string | null;
   sourceFile?: string | null;
   failedStepId?: string | null;
+  totalRecords?: number;
+  validRecords?: number;
+  rejectedRecords?: number;
 };
