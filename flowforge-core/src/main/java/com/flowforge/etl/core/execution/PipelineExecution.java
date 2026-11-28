@@ -59,6 +59,11 @@ public class PipelineExecution {
         finish(PipelineStatus.SUCCEEDED);
     }
 
+    /** Marks an execution completed after processing valid rows and rejecting invalid rows. */
+    public void completePartiallySuccessfully() {
+        finish(PipelineStatus.PARTIAL_SUCCESS);
+    }
+
     /**
      * Marks the execution as failed.
      *
