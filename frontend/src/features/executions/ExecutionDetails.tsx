@@ -34,7 +34,9 @@ const copy = {
     reason: 'WHAT WENT WRONG?', flow: 'Pipeline flow', loading: 'Loading execution steps…', loadError: 'Could not load execution steps.',
     noSteps: 'No step information is available yet.', unavailable: 'Not available', technical: 'Technical message (original)',
     selectedNode: 'Selected node', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
-    succeeded: 'Completed', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
+    succeeded: 'Completed', partialSuccess: 'Partial success', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
+    recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records',
+    validBranch: 'VALID BRANCH', rejectedBranch: 'REJECTED BRANCH', validRoute: 'Continue through prepare, persist and publish', rejectedRoute: 'Saved in CashRejected with row number and rejection reason',
     genericError: 'The execution could not be completed.', unknown: 'The backend returned an error that has no translated description yet.',
     validationFailed: 'Cash validation failed', invalidRecords: 'invalid record(s)', unsupportedCurrency: 'Unsupported currency',
     invalidAmount: 'Invalid amount', missingField: 'Missing required field', invalidRecord: 'Invalid record',
@@ -45,7 +47,9 @@ const copy = {
     reason: '¿QUÉ HA FALLADO?', flow: 'Flujo del pipeline', loading: 'Cargando pasos de ejecución…', loadError: 'No se pudieron cargar los pasos.',
     noSteps: 'Todavía no hay información de pasos.', unavailable: 'No disponible', technical: 'Mensaje técnico (original)',
     selectedNode: 'Nodo seleccionado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
-    succeeded: 'Completado', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
+    succeeded: 'Completado', partialSuccess: 'Éxito parcial', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
+    recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados',
+    validBranch: 'RAMA VÁLIDA', rejectedBranch: 'RAMA DE RECHAZOS', validRoute: 'Continúan por preparación, persistencia y publicación', rejectedRoute: 'Guardados en CashRejected con número de fila y motivo del rechazo',
     genericError: 'No se pudo completar la ejecución.', unknown: 'El backend devolvió un error cuya descripción todavía no está traducida.',
     validationFailed: 'La validación de caja ha fallado', invalidRecords: 'registro(s) no válido(s)', unsupportedCurrency: 'Moneda no admitida',
     invalidAmount: 'Importe no válido', missingField: 'Falta un campo obligatorio', invalidRecord: 'Registro no válido',
@@ -56,7 +60,9 @@ const copy = {
     reason: 'QUE S’EST-IL PASSÉ ?', flow: 'Flux du pipeline', loading: 'Chargement des étapes…', loadError: 'Impossible de charger les étapes.',
     noSteps: 'Aucune information sur les étapes pour le moment.', unavailable: 'Indisponible', technical: 'Message technique (original)',
     selectedNode: 'Nœud sélectionné', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
-    succeeded: 'Terminé', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
+    succeeded: 'Terminé', partialSuccess: 'Succès partiel', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
+    recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés',
+    validBranch: 'BRANCHE VALIDE', rejectedBranch: 'BRANCHE DES REJETS', validRoute: 'Continuent vers la préparation, la persistance et la publication', rejectedRoute: 'Enregistrés dans CashRejected avec le numéro de ligne et le motif du rejet',
     genericError: 'L’exécution n’a pas pu aboutir.', unknown: 'Le backend a renvoyé une erreur dont la description n’est pas encore traduite.',
     validationFailed: 'Échec de la validation des données de caisse', invalidRecords: 'enregistrement(s) invalide(s)', unsupportedCurrency: 'Devise non prise en charge',
     invalidAmount: 'Montant invalide', missingField: 'Champ obligatoire manquant', invalidRecord: 'Enregistrement invalide',
@@ -91,6 +97,7 @@ function statusLabel(status: string, language: 'en' | 'es' | 'fr') {
   const words = copy[language];
   switch (status.toUpperCase()) {
     case 'SUCCEEDED': case 'SUCCESS': case 'COMPLETED': return words.succeeded;
+    case 'PARTIAL_SUCCESS': return words.partialSuccess;
     case 'FAILED': return words.failed;
     case 'RUNNING': return words.running;
     case 'SKIPPED': return words.skipped;
@@ -154,6 +161,11 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
       <div className="execution-flow-content">
         <section className="flow-canvas">
           <div className="flow-section-title"><div><h3>{words.flow}</h3><p>{language === 'es' ? 'Recorrido real de los datos por cada etapa' : language === 'fr' ? 'Parcours réel des données à travers chaque étape' : 'Actual data path through each processing stage'}</p></div><span className="flow-node-count">{steps.length}/{PIPELINE_NODES.length}</span></div>
+          {run.totalRecords !== undefined && run.totalRecords > 0 && <div className="flow-record-summary">
+            <div><small>{words.recordsRead}</small><b>{run.totalRecords}</b></div>
+            <div className="valid"><small>{words.validRecords}</small><b>{run.validRecords ?? 0}</b></div>
+            <div className="rejected"><small>{words.rejectedRecords}</small><b>{run.rejectedRecords ?? 0}</b></div>
+          </div>}
           <button className={`flow-source-node ${run.status === 'Failed' ? 'has-error' : ''}`} onClick={() => setSelectedNodeId('extract-cash')}>
             <span className="flow-node-icon"><FileText size={18}/></span><span><b>{run.sourceFile || (language === 'es' ? 'Archivo CSV' : language === 'fr' ? 'Fichier CSV' : 'CSV file')}</b><small>{language === 'es' ? 'Entrada de datos' : language === 'fr' ? 'Entrée des données' : 'Data input'}</small></span>
           </button>
@@ -176,11 +188,15 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                 </span>
                 <span className="flow-node-status"><Icon size={15}/>{statusLabel(item.status, language)}</span>
               </button>
+              {item.node.id === 'validate-cash' && run.totalRecords !== undefined && run.totalRecords > 0 && <div className="flow-branch-grid">
+                <div className="flow-branch-card valid"><b>{words.validBranch}</b><strong>{run.validRecords ?? 0}</strong><small>{words.validRoute}</small></div>
+                <div className="flow-branch-card rejected"><b>{words.rejectedBranch}</b><strong>{run.rejectedRecords ?? 0}</strong><small>{words.rejectedRoute}</small></div>
+              </div>}
             </div>;
           })}
           <div className="flow-connector flow-end-connector"><span/></div>
-          <div className={`flow-output-node ${run.status === 'Succeeded' ? 'succeeded' : run.status === 'Failed' ? 'failed' : ''}`}>
-            <CheckCircle2 size={17}/><span><b>{language === 'es' ? 'Salida del pipeline' : language === 'fr' ? 'Sortie du pipeline' : 'Pipeline output'}</b><small>{run.status === 'Succeeded' ? (language === 'es' ? 'Resultado publicado' : language === 'fr' ? 'Résultat publié' : 'Output published') : run.status === 'Failed' ? (language === 'es' ? 'No se completó la publicación' : language === 'fr' ? 'Publication non terminée' : 'Publishing not completed') : words.pending}</small></span>
+          <div className={`flow-output-node ${run.status === 'Succeeded' || run.status === 'PartialSuccess' ? 'succeeded' : run.status === 'Failed' ? 'failed' : ''}`}>
+            <CheckCircle2 size={17}/><span><b>{language === 'es' ? 'Salida del pipeline' : language === 'fr' ? 'Sortie du pipeline' : 'Pipeline output'}</b><small>{run.status === 'PartialSuccess' ? words.partialSuccess : run.status === 'Succeeded' ? (language === 'es' ? 'Resultado publicado' : language === 'fr' ? 'Résultat publié' : 'Output published') : run.status === 'Failed' ? (language === 'es' ? 'No se completó la publicación' : language === 'fr' ? 'Publication non terminée' : 'Publishing not completed') : words.pending}</small></span>
           </div>
         </section>
         <aside className="flow-inspector">
