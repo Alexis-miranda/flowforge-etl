@@ -43,7 +43,10 @@ class CashPipelineDefinitionFactoryTest {
 
         assertEquals("validate-cash", steps.get(1).id());
         assertEquals(StepType.TRANSFORM, steps.get(1).type());
-        assertEquals("true", steps.get(1).configuration().get("failOnRejected"));
+        assertEquals("validCash", steps.get(1).configuration().get("validOutputKey"));
+        assertEquals("rejectedCash", steps.get(1).configuration().get("rejectedOutputKey"));
+        org.junit.jupiter.api.Assertions.assertFalse(
+                steps.get(1).configuration().containsKey("failOnRejected"));
 
         assertEquals("prepare-front-cash", steps.get(2).id());
         assertEquals(StepType.LOAD, steps.get(2).type());
