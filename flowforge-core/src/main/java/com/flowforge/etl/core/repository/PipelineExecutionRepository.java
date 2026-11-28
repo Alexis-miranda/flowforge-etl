@@ -2,6 +2,7 @@
 package com.flowforge.etl.core.repository;
 
 import com.flowforge.etl.core.execution.PipelineExecutionResult;
+import com.flowforge.etl.core.execution.RejectedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.StepExecutionRecord;
@@ -86,6 +87,13 @@ public interface PipelineExecutionRepository {
      * Repositories without step-history support return an empty list.
      */
     default List<PersistedStepExecution> findStepExecutions(String executionId) {
+        return List.of();
+    }
+
+    /**
+     * Finds rejected cash rows retained in the master audit table for a source file.
+     */
+    default List<RejectedCashRecord> findRejectedCashRecords(String sourceFile) {
         return List.of();
     }
 
