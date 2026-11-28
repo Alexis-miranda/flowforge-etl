@@ -118,7 +118,7 @@ public final class PostgresPipelineExecutionRequestOutbox
     findRequestStatus(UUID executionId) {
         Objects.requireNonNull(executionId, "Execution ID must not be null");
         String sql = """
-                SELECT r.PipelineType, r.RequestedAt, o.Status,
+                SELECT r.PipelineType, r.RequestedAt, r.Payload, o.Status,
                        o.PublishAttempts, o.LastError
                 FROM public.ETLPipelineExecutionRequest r
                 INNER JOIN public.ETLOutboxMessage o ON o.ExecutionId = r.ExecutionId
@@ -138,7 +138,8 @@ public final class PostgresPipelineExecutionRequestOutbox
                                 resultSet.getString("Status"),
                                 resultSet.getTimestamp("RequestedAt").toInstant(),
                                 resultSet.getInt("PublishAttempts"),
-                                resultSet.getString("LastError")));
+                                resultSet.getString("LastError"),
+                                sourceFile(resultSet.getBytes("Payload"))));
             }
         } catch (SQLException exception) {
             throw new IllegalStateException(
@@ -154,7 +155,7 @@ public final class PostgresPipelineExecutionRequestOutbox
         }
 
         String sql = """
-                SELECT r.ExecutionId, r.PipelineType, r.RequestedAt,
+                SELECT r.ExecutionId, r.PipelineType, r.RequestedAt, r.Payload,
                        o.Status, o.PublishAttempts, o.LastError
                 FROM public.ETLPipelineExecutionRequest r
                 INNER JOIN public.ETLOutboxMessage o ON o.ExecutionId = r.ExecutionId
@@ -175,7 +176,8 @@ public final class PostgresPipelineExecutionRequestOutbox
                             resultSet.getString("Status"),
                             resultSet.getTimestamp("RequestedAt").toInstant(),
                             resultSet.getInt("PublishAttempts"),
-                            resultSet.getString("LastError")));
+                            resultSet.getString("LastError"),
+                            sourceFile(resultSet.getBytes("Payload"))));
                 }
             }
         } catch (SQLException exception) {
@@ -184,6 +186,19 @@ public final class PostgresPipelineExecutionRequestOutbox
         }
 
         return List.copyOf(requests);
+    }
+
+    private String sourceFile(byte[] payload) {
+        PipelineExecutionRequest request = codec.deserialize(payload);
+        String sourceFile = request.parameters().get("sourceFile");
+        if (sourceFile != null && !sourceFile.isBlank()) {
+            return sourceFile;
+        }
+        String input = request.parameters().get("input");
+        if (input == null || input.isBlank()) {
+            return null;
+        }
+        return java.nio.file.Path.of(input).getFileName().toString();
     }
 
     @Override
