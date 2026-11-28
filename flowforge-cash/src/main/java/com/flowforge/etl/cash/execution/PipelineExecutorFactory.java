@@ -1,18 +1,17 @@
 package com.flowforge.etl.cash.execution;
 
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRepository;
+import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
 import com.flowforge.etl.connectors.file.csv.CsvExtractor;
 import com.flowforge.etl.connectors.file.csv.CsvLoader;
 import com.flowforge.etl.cash.validation.CashValidator;
 
-import com.flowforge.etl.cash.persistence.SqlServerCashStagingLoader;
+import com.flowforge.etl.cash.persistence.DatabaseCashStagingLoader;
 import com.flowforge.etl.cash.delivery.CashFrontCsvLoader;
 import com.flowforge.etl.cash.delivery.CashFrontCsvPrepareLoader;
 import com.flowforge.etl.cash.delivery.CashOutputDeliveryRepository;
 import com.flowforge.etl.cash.delivery.CashOutputPublisherLoader;
 import com.flowforge.etl.cash.delivery.LocalFilePublisher;
-import com.flowforge.etl.cash.delivery.SqlServerCashOutputDeliveryRepository;
+import com.flowforge.etl.cash.delivery.DatabaseCashOutputDeliveryRepository;
 import com.flowforge.etl.core.execution.PipelineExecutor;
 import com.flowforge.etl.core.execution.PipelineExecutionListener;
 import com.flowforge.etl.core.execution.StepExecutor;
@@ -28,10 +27,7 @@ public final class PipelineExecutorFactory {
     }
 
     public static PipelineExecutor create() {
-        PipelineExecutionRepository repository =
-                SqlServerConnectionFactory.isConfigured()
-                        ? new SqlServerPipelineExecutionRepository()
-                        : null;
+        PipelineExecutionRepository repository = DatabaseAdapterFactory.executionRepository();
 
         return create(null, repository);
     }
@@ -41,7 +37,7 @@ public final class PipelineExecutorFactory {
             PipelineExecutionRepository repository
     ) {
         CashOutputDeliveryRepository deliveryRepository =
-                new SqlServerCashOutputDeliveryRepository();
+                new DatabaseCashOutputDeliveryRepository();
 
         return new PipelineExecutor(
                 createExecutors(deliveryRepository), listener, repository);
@@ -59,7 +55,7 @@ public final class PipelineExecutorFactory {
                 new CashFrontCsvPrepareLoader(),
                 new CashOutputPublisherLoader(
                         deliveryRepository, new LocalFilePublisher()),
-                new SqlServerCashStagingLoader()
+                new DatabaseCashStagingLoader()
         );
 
         return executors;
