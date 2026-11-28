@@ -104,6 +104,14 @@ public final class FlowForgeApiServer implements AutoCloseable {
                 getSteps(exchange, segments[3]);
                 return;
             }
+            if (segments.length == 5
+                    && "api".equals(segments[1])
+                    && "executions".equals(segments[2])
+                    && "rejected-records".equals(segments[4])
+                    && "GET".equals(method)) {
+                getRejectedRecords(exchange, segments[3]);
+                return;
+            }
 
             if ("/api/executions".equals(path)
                     || path.startsWith("/api/executions/")) {
@@ -244,6 +252,16 @@ public final class FlowForgeApiServer implements AutoCloseable {
             return;
         }
         send(exchange, 200, steps.get());
+    }
+
+    private void getRejectedRecords(HttpExchange exchange, String rawId) throws IOException {
+        UUID executionId = parseExecutionId(rawId);
+        var records = queryService.findRejectedRecords(executionId);
+        if (records.isEmpty()) {
+            send(exchange, 404, new ApiError("Execution request not found"));
+            return;
+        }
+        send(exchange, 200, records.get());
     }
 
     private static UUID parseExecutionId(String value) {
