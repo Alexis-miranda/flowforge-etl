@@ -112,7 +112,10 @@ public class CashPipelineIntegrationTest {
 
         PipelineExecutionResult result = pipelineExecutor.execute(pipeline);
 
-        assertEquals(PipelineStatus.SUCCEEDED, result.status());
+        assertEquals(PipelineStatus.PARTIAL_SUCCESS, result.status());
+            assertEquals(4, result.totalRecords());
+            assertEquals(2, result.validRecords());
+            assertEquals(2, result.rejectedRecords());
         assertTrue(Files.exists(validFile));
         assertTrue(Files.exists(rejectedFile));
 
