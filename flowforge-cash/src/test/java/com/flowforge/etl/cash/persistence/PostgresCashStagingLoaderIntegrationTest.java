@@ -19,10 +19,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DatabaseCashStagingLoaderIntegrationTest {
+class PostgresCashStagingLoaderIntegrationTest {
 
     @Test
-    void shouldInsertCashRecordIntoSqlServerStaging() throws Exception {
+    void shouldInsertCashRecordIntoPostgresStaging() throws Exception {
         Assumptions.assumeTrue(
                 PostgresConnectionFactory.isConfigured(),
                 "PostgreSQL integration skipped: configure FLOWFORGE_DB_JDBC_URL, "
