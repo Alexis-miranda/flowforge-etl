@@ -106,7 +106,7 @@ function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
   translated = translated.replace(/Missing amount/gi, language === 'es' ? 'Falta amount' : 'Montant manquant');
   translated = translated.replace(/Amount must be zero or positive/gi, language === 'es' ? 'El importe debe ser cero o positivo' : 'Le montant doit être nul ou positif');
   translated = translated.replace(/Invalid record/gi, words.invalidRecord);
-  translated = translated.replace(/Cash validation rejected all (\\d+) record\\(s\\); no valid records were available to publish/gi,
+  translated = translated.replace(/Cash validation rejected all (\d+) record\(s\); no valid records were available to publish/gi,
     language === 'es' ? 'Se rechazaron los $1 registros: no había registros válidos para publicar'
       : 'Tous les $1 enregistrements ont été rejetés : aucun enregistrement valide à publier');
   translated = translated.replace(/No se pudo subir el CSV\./gi, language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'No se pudo subir el CSV.');
