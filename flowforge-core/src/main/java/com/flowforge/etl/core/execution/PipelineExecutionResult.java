@@ -28,7 +28,10 @@ public record PipelineExecutionResult(
         String errorMessage,
         Instant startedAt,
         Instant finishedAt,
-        List<StepExecutionRecord> stepHistory) {
+        List<StepExecutionRecord> stepHistory,
+        int totalRecords,
+        int validRecords,
+        int rejectedRecords) {
 
     /**
      * Retains source compatibility with the original result constructor.
@@ -42,7 +45,16 @@ public record PipelineExecutionResult(
             Instant startedAt,
             Instant finishedAt) {
         this(executionId, pipelineId, status, failedStepId, errorMessage,
-                startedAt, finishedAt, List.of());
+                startedAt, finishedAt, List.of(), 0, 0, 0);
+    }
+
+    /** Retains compatibility with callers that supply step history only. */
+    public PipelineExecutionResult(
+            String executionId, String pipelineId, PipelineStatus status,
+            String failedStepId, String errorMessage, Instant startedAt,
+            Instant finishedAt, List<StepExecutionRecord> stepHistory) {
+        this(executionId, pipelineId, status, failedStepId, errorMessage,
+                startedAt, finishedAt, stepHistory, 0, 0, 0);
     }
 
     public PipelineExecutionResult {
@@ -57,6 +69,10 @@ public record PipelineExecutionResult(
         }
         if (startedAt == null || finishedAt == null) {
             throw new IllegalArgumentException("Execution timestamps must not be null");
+        }
+        if (totalRecords < 0 || validRecords < 0 || rejectedRecords < 0
+                || totalRecords != validRecords + rejectedRecords) {
+            throw new IllegalArgumentException("Execution record counts are invalid");
         }
         if (finishedAt.isBefore(startedAt)) {
             throw new IllegalArgumentException(
