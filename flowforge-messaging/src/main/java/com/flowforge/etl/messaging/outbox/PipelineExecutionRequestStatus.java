@@ -10,8 +10,16 @@ public record PipelineExecutionRequestStatus(
         String deliveryStatus,
         Instant requestedAt,
         int publishAttempts,
-        String lastError
+        String lastError,
+        String sourceFile
 ) {
+    public PipelineExecutionRequestStatus(
+            UUID executionId, String pipelineType, String deliveryStatus,
+            Instant requestedAt, int publishAttempts, String lastError) {
+        this(executionId, pipelineType, deliveryStatus, requestedAt,
+                publishAttempts, lastError, null);
+    }
+
     public PipelineExecutionRequestStatus {
         if (executionId == null) {
             throw new IllegalArgumentException("Execution ID must not be null");
