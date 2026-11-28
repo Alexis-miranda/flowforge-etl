@@ -79,3 +79,22 @@
 :root[data-theme="light"] .status.dispatched{color:#285f91;background:#e8f3ff}
 :root[data-theme="light"] .health-pill.api-error{color:#a83e38;border-color:#efc8c5;background:#fff0ef}
 :root[data-theme="light"] .health-pill.api-loading{color:#8a5b12;border-color:#ead9b5;background:#fff7e7}
+
+
+/* Execution traceability: source file and failure context */
+.source-file-value{display:flex;align-items:center;gap:7px;color:#d5e1e9}
+.source-file-value svg{color:#2bc397;flex-shrink:0}
+.failed-step-source{border-color:#6b3939;background:#281c20}
+.failed-step-source b{color:#f08a80}
+.failure-reason{border:1px solid #6b3939;background:#2b1d20;color:#f1c1bc;padding:12px}
+.failure-reason b{display:block;color:#f08a80;font-size:9px;letter-spacing:.7px;margin-bottom:6px}
+.failure-reason p{margin:0;color:#f0d6d3;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.failed-detail-step{background:#281c20;margin:0 -9px;padding:12px 9px;border-radius:7px;border-bottom-color:#553033}
+.step-error-message{color:#f08a80!important;line-height:1.5;overflow-wrap:anywhere}
+:root[data-theme="light"] .source-file-value{color:#263545}
+:root[data-theme="light"] .failed-step-source{border-color:#efc8c5;background:#fff0ef}
+:root[data-theme="light"] .failed-step-source b{color:#a83e38}
+:root[data-theme="light"] .failure-reason{border-color:#efc8c5;background:#fff0ef;color:#713c39}
+:root[data-theme="light"] .failure-reason b,:root[data-theme="light"] .step-error-message{color:#a83e38!important}
+:root[data-theme="light"] .failure-reason p{color:#713c39}
+:root[data-theme="light"] .failed-detail-step{background:#fff4f2;border-color:#f0d5d2}
