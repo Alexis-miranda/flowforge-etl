@@ -47,6 +47,7 @@ export default function Dashboard() {
         executionId: string; pipelineId: string; status: string;
         requestedAt?: string | number | null; startedAt?: string | null;
         finishedAt?: string | null; errorMessage?: string | null;
+        sourceFile?: string | null; failedStepId?: string | null;
       }>;
       const actualRuns: Run[] = payload.map(item => ({
         id: item.executionId,
@@ -55,7 +56,9 @@ export default function Dashboard() {
         startedAt: item.startedAt ? formatApiDate(item.startedAt) : null,
         finishedAt: item.finishedAt ? formatApiDate(item.finishedAt) : null,
         status: toRunStatus(item.status, item.startedAt),
-        errorMessage: item.errorMessage
+        errorMessage: item.errorMessage,
+        sourceFile: item.sourceFile,
+        failedStepId: item.failedStepId
       }));
       setRuns(actualRuns);
       setSelected(current => current ? actualRuns.find(run => run.id === current.id) ?? null : null);
