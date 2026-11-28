@@ -142,9 +142,14 @@ jobs:
         run: npm run build
 
   postgresql:
-    name: Verify PostgreSQL migrations and Java build
+    name: Verify PostgreSQL persistence and Java build
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      FLOWFORGE_DB_PROVIDER: postgresql
+      FLOWFORGE_DB_JDBC_URL: jdbc:postgresql://localhost:5432/flowforge
+      FLOWFORGE_DB_USER: flowforge
+      FLOWFORGE_DB_PASSWORD: flowforge-ci
     services:
       postgres:
         image: postgres:17-alpine
