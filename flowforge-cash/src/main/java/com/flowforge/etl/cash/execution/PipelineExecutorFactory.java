@@ -27,7 +27,8 @@ public final class PipelineExecutorFactory {
     }
 
     public static PipelineExecutor create() {
-        PipelineExecutionRepository repository = DatabaseAdapterFactory.executionRepository();
+        PipelineExecutionRepository repository = DatabaseAdapterFactory.isConfigured()
+                ? DatabaseAdapterFactory.executionRepository() : null;
 
         return create(null, repository);
     }
