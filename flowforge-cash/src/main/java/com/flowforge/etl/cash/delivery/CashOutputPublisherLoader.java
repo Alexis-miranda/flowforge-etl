@@ -32,6 +32,13 @@ public class CashOutputPublisherLoader implements StepExecutor {
             throw new IllegalArgumentException("Missing required configuration: sourceFile");
         }
 
+        Integer validRecords = context.get("cash.validRecords", Integer.class);
+        Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
+        if (validRecords != null && validRecords == 0
+                && rejectedRecords != null && rejectedRecords > 0) {
+            return;
+        }
+
         PipelineExecutionLease lease = context.executionLease().orElse(null);
         String executionId = context.executionId().orElse(null);
         CashOutputDelivery delivery = deliveryRepository.findBySourceFile(sourceFile);
