@@ -100,6 +100,34 @@ class PipelineExecutorTest {
     }
 
     @Test
+    void shouldFailWhenEveryCashRecordIsRejectedWithoutLosingCounts() {
+        StepExecutor validatingExecutor = new StepExecutor() {
+            @Override
+            public StepType supportedType() {
+                return StepType.TRANSFORM;
+            }
+
+            @Override
+            public void execute(PipelineStep step, PipelineExecutionContext context) {
+                context.put("cash.totalRecords", 100);
+                context.put("cash.validRecords", 0);
+                context.put("cash.rejectedRecords", 100);
+            }
+        };
+        PipelineExecutor executor = new PipelineExecutor(List.of(validatingExecutor));
+
+        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
+                createStep("validate-cash", StepType.TRANSFORM, 1))));
+
+        assertEquals(PipelineStatus.FAILED, result.status());
+        assertEquals("validate-cash", result.failedStepId());
+        assertEquals(100, result.totalRecords());
+        assertEquals(0, result.validRecords());
+        assertEquals(100, result.rejectedRecords());
+        assertTrue(result.errorMessage().contains("rejected all 100"));
+    }
+
+    @Test
     void shouldPreserveSuppliedExecutionIdInResult() {
         PipelineExecutor executor = new PipelineExecutor(List.of());
         PipelineDefinition pipeline = createPipeline(List.of());
