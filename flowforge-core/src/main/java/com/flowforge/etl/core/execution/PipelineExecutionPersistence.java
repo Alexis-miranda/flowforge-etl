@@ -36,7 +36,8 @@ final class PipelineExecutionPersistence {
                     null,
                     null,
                     execution.startedAt(),
-                    execution.finishedAt()));
+                    execution.finishedAt(),
+                    0, 0, 0));
         } catch (RuntimeException exception) {
             throw new PipelineExecutionPersistenceException(
                     execution.executionId(),
@@ -92,7 +93,8 @@ final class PipelineExecutionPersistence {
                     result.failedStepId(),
                     result.errorMessage(),
                     result.startedAt(),
-                    result.finishedAt()));
+                    result.finishedAt(),
+                    result.totalRecords(), result.validRecords(), result.rejectedRecords()));
         } catch (RuntimeException exception) {
             failures.add(new PipelineExecutionPersistenceException.Failure(
                     PipelineExecutionPersistenceException.Operation.UPDATE,
@@ -124,7 +126,10 @@ final class PipelineExecutionPersistence {
             String failedStepId,
             String errorMessage,
             Instant startedAt,
-            Instant finishedAt) {
+            Instant finishedAt,
+            int totalRecords,
+            int validRecords,
+            int rejectedRecords) {
         return new PipelineExecutionSnapshot(
                 executionId,
                 pipelineId,
@@ -132,6 +137,7 @@ final class PipelineExecutionPersistence {
                 failedStepId,
                 errorMessage,
                 startedAt,
-                finishedAt);
+                finishedAt,
+                totalRecords, validRecords, rejectedRecords);
     }
 }
