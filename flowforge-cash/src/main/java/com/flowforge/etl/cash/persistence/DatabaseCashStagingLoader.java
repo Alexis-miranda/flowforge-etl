@@ -200,7 +200,7 @@ public class DatabaseCashStagingLoader implements StepExecutor {
 
         } catch (SQLException exception) {
             throw new StepExecutionFailureException(
-                    FailureClassification.REQUIRES_HUMAN_INTERVENTION,
+                    DatabaseAdapterFactory.classify(exception),
                     "Failed to load cash records into configured database",
                     exception);
         }
