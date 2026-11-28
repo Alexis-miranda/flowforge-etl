@@ -25,3 +25,16 @@ IF NOT EXISTS (SELECT 1 FROM sys.check_constraints
         CHECK (TotalRecords >= 0 AND ValidRecords >= 0 AND RejectedRecords >= 0
             AND TotalRecords = ValidRecords + RejectedRecords);
 GO
+
+IF EXISTS (SELECT 1 FROM sys.check_constraints
+           WHERE name = N'CK_ETLExecution_FinishedAt'
+             AND parent_object_id = OBJECT_ID(N'dbo.ETLExecution'))
+    ALTER TABLE dbo.ETLExecution DROP CONSTRAINT CK_ETLExecution_FinishedAt;
+GO
+ALTER TABLE dbo.ETLExecution WITH CHECK ADD CONSTRAINT CK_ETLExecution_FinishedAt
+    CHECK (
+        (Status = 'RUNNING' AND FinishedAt IS NULL)
+        OR (Status IN ('SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')
+            AND FinishedAt IS NOT NULL AND FinishedAt >= StartedAt)
+    );
+GO
