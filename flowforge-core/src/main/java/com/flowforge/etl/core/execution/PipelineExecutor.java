@@ -98,7 +98,7 @@ public class PipelineExecutor {
                 stepExecutor = executorRegistry.resolve(step);
             } catch (IllegalStateException exception) {
                 return failExecution(execution, pipeline.id(), step, index,
-                        steps, history, exception, stepStartedAt);
+                        steps, history, exception, stepStartedAt, context);
             }
             try {
                 stepExecutor.execute(step, context);
@@ -132,7 +132,8 @@ public class PipelineExecutor {
 
     private PipelineExecutionResult failExecution(PipelineExecution execution, String pipelineId,
             PipelineStep failedStep, int failedIndex, List<PipelineStep> steps,
-            StepExecutionHistory history, RuntimeException exception, Instant stepStartedAt) {
+            StepExecutionHistory history, RuntimeException exception, Instant stepStartedAt,
+            PipelineExecutionContext context) {
         String errorMessage = history.recordFailed(failedStep, exception, stepStartedAt);
         history.recordSkippedAfterFailure(steps, failedIndex, failedStep);
         List<StepExecutionRecord> records = history.records();
@@ -141,7 +142,7 @@ public class PipelineExecutor {
         }
         execution.fail();
         notifyStatus(pipelineId, execution.status());
-        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history, null));
+        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history, context));
     }
 
     private PipelineExecutionResult toResult(PipelineExecution execution, String failedStepId,
