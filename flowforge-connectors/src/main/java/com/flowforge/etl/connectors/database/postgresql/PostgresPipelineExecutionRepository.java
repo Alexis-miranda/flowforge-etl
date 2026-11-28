@@ -334,7 +334,7 @@ public final class PostgresPipelineExecutionRepository
             java.time.Instant finishedAt) throws SQLException {
 
         if (finishedAt == null) {
-            statement.setNull(index, Types.TIMESTAMP);
+            statement.setNull(index, Types.TIMESTAMP_WITH_TIMEZONE);
         } else {
             statement.setTimestamp(index, Timestamp.from(finishedAt));
         }
