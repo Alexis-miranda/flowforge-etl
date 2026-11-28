@@ -1,8 +1,6 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRepository;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRequestOutbox;
+import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
 import com.flowforge.etl.messaging.dispatch.PipelineExecutionOutboxDispatcher;
 import com.flowforge.etl.messaging.rabbitmq.RabbitMqPipelineExecutionRequestPublisher;
 import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
@@ -37,7 +35,16 @@ public final class FlowForgeApiApplication implements AutoCloseable {
     }
 
     public static FlowForgeApiApplication createFromEnvironment() throws Exception {
-        if (!SqlServerConnectionFactory.isConfigured()) {
+        DatabaseAdapterFactory.Provider databaseProvider =
+                DatabaseAdapterFactory.providerFromEnvironment();
+        if (databaseProvider == DatabaseAdapterFactory.Provider.POSTGRESQL
+                && !com.flowforge.etl.connectors.database.postgresql.PostgresConnectionFactory.isConfigured()) {
+            throw new IllegalStateException(
+                    "PostgreSQL must be configured with FLOWFORGE_DB_JDBC_URL, "
+                            + "FLOWFORGE_DB_USER and FLOWFORGE_DB_PASSWORD");
+        }
+        if (databaseProvider == DatabaseAdapterFactory.Provider.SQLSERVER
+                && !com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory.isConfigured()) {
             throw new IllegalStateException(
                     "SQL Server must be configured with FLOWFORGE_DB_JDBC_URL, "
                             + "FLOWFORGE_DB_USER and FLOWFORGE_DB_PASSWORD");
@@ -77,7 +84,7 @@ public final class FlowForgeApiApplication implements AutoCloseable {
                     new PipelineExecutionRequestJsonCodec();
             var publisher = new RabbitMqPipelineExecutionRequestPublisher(
                     channel, codec, "", queue, confirmTimeoutMillis);
-            var outbox = new SqlServerPipelineExecutionRequestOutbox(codec);
+            var outbox = DatabaseAdapterFactory.requestOutbox(codec);
             var dispatcher = new PipelineExecutionOutboxDispatcher(
                     outbox, publisher, java.time.Clock.systemUTC());
 
@@ -95,7 +102,7 @@ public final class FlowForgeApiApplication implements AutoCloseable {
                 }
             }, 0, dispatchIntervalMillis, TimeUnit.MILLISECONDS);
 
-            var executions = new SqlServerPipelineExecutionRepository();
+            var executions = DatabaseAdapterFactory.executionRepository();
             var requestService = new ExecutionRequestService(
                     outbox, java.time.Clock.systemUTC());
             var queryService = new ExecutionQueryService(executions, outbox);
