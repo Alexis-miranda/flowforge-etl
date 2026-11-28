@@ -369,6 +369,7 @@ public final class PostgresPipelineExecutionRepository
                 resultSet.getString("ErrorMessage"),
                 resultSet.getTimestamp("StartedAt").toInstant(),
                 finishedAt == null ? null : finishedAt.toInstant(),
+                List.of(),
                 resultSet.getInt("TotalRecords"),
                 resultSet.getInt("ValidRecords"),
                 resultSet.getInt("RejectedRecords"));
