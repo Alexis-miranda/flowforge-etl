@@ -4,7 +4,13 @@ import { useApp } from '../app/AppProvider';
 type StatusProps = { status: RunStatus };
 
 export function Status({ status }: StatusProps) {
-  const { t } = useApp();
-  const label = status === 'Succeeded' ? t('succeeded') : status === 'Running' ? t('running') : t('statusFailed');
-  return <span className={'status ' + status.toLowerCase()}><i />{label}</span>;
+  const { t, language } = useApp();
+  const labels: Record<RunStatus, string> = {
+    Queued: language === 'es' ? 'En cola' : language === 'fr' ? 'En attente' : 'Queued',
+    Dispatched: language === 'es' ? 'Enviado a RabbitMQ' : language === 'fr' ? 'Envoyé à RabbitMQ' : 'Dispatched',
+    Running: t('running'),
+    Succeeded: t('succeeded'),
+    Failed: t('statusFailed'),
+  };
+  return <span className={'status ' + status.toLowerCase()}><i />{labels[status]}</span>;
 }
