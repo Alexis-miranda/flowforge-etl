@@ -98,3 +98,6 @@
 :root[data-theme="light"] .failure-reason b,:root[data-theme="light"] .step-error-message{color:#a83e38!important}
 :root[data-theme="light"] .failure-reason p{color:#713c39}
 :root[data-theme="light"] .failed-detail-step{background:#fff4f2;border-color:#f0d5d2}
+
+.status.partialsuccess{color:#e5bd72;background:#382f1e}
+:root[data-theme="light"] .status.partialsuccess{color:#8a5a12;background:#fff4dc}
