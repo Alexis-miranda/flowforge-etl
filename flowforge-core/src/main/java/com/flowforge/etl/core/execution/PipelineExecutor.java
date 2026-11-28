@@ -106,7 +106,7 @@ public class PipelineExecutor {
                 throw lostLease;
             } catch (RuntimeException exception) {
                 return failExecution(execution, pipeline.id(), step, index,
-                        steps, history, exception, stepStartedAt);
+                        steps, history, exception, stepStartedAt, context);
             }
             context.assertLeaseValid();
             history.recordSucceeded(step, stepStartedAt);
