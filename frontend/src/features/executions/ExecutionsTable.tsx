@@ -11,13 +11,15 @@ type ExecutionsTableProps = {
 
 export function ExecutionsTable({ runs, filter, query, selectedRunId, onFilterChange, onQueryChange, onSelectRun }: ExecutionsTableProps) {
   const { t, language } = useApp();
-  const statusFilters: RunStatus[] = ['Queued', 'Dispatched', 'Running', 'Succeeded', 'Failed'];
+  const statusFilters: RunStatus[] = ['Queued', 'Dispatched', 'Running', 'Succeeded', 'PartialSuccess', 'Failed'];
   const label = (status: RunStatus) => status === 'Queued'
     ? (language === 'es' ? 'En cola' : language === 'fr' ? 'En attente' : 'Queued')
     : status === 'Dispatched'
       ? (language === 'es' ? 'Enviado' : language === 'fr' ? 'Envoyé' : 'Dispatched')
       : status === 'Running' ? t('running')
-        : status === 'Succeeded' ? t('succeeded') : t('statusFailed');
+        : status === 'Succeeded' ? t('succeeded')
+          : status === 'PartialSuccess' ? (language === 'es' ? 'Éxito parcial' : language === 'fr' ? 'Succès partiel' : 'Partial success')
+            : t('statusFailed');
   const tabs: { value: ExecutionFilter; label: string }[] = [
     { value: 'All runs', label: t('allRuns') },
     ...statusFilters.map(status => ({ value: status as ExecutionFilter, label: label(status) })),
