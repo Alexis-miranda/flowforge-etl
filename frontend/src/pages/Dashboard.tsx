@@ -11,7 +11,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 function formatApiDate(value?: string | number | null): string {
   if (value === null || value === undefined || value === '') return '—';
   const numeric = typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value));
-  const date = new Date(numeric ? Number(value) * 1000 : String(value));
+  const date = numeric ? new Date(Number(value) * 1000) : new Date(String(value));
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
@@ -113,7 +113,7 @@ export default function Dashboard() {
           <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>
         </div>
         <div className="panel" style={{ padding: '14px 18px', marginBottom: 14 }}>
-          <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : 'Connection failed. Check that the Java API is running.')}</p></div><span className="health-pill">{apiState === 'connected' ? 'Conectada' : apiState === 'loading' ? 'Conectando' : 'Sin conexión'}</span></div>
+          <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : 'Connection failed. Check that the Java API is running.')}</p></div><span className={`health-pill api-${apiState}`}>{apiState === 'connected' ? 'Conectada' : apiState === 'loading' ? 'Conectando' : 'Sin conexión'}</span></div>
         </div>
         <ExecutionsTable runs={filtered} filter={filter} query={query} selectedRunId={selected?.id ?? null} onFilterChange={setFilter} onQueryChange={setQuery} onSelectRun={setSelected}/>
         <footer>FlowForge ETL <span>•</span>{language === 'es' ? 'Actualización automática cada 5 segundos' : 'Auto-refresh every 5 seconds'}</footer>
