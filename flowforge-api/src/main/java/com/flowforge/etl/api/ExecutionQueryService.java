@@ -28,18 +28,19 @@ public final class ExecutionQueryService {
 
     public Optional<ExecutionStatus> findStatus(UUID executionId) {
         Objects.requireNonNull(executionId, "Execution ID must not be null");
+        Optional<PipelineExecutionRequestStatus> request = requests.findRequestStatus(executionId);
         Optional<PipelineExecutionSnapshot> snapshot =
                 executions.findSnapshotByExecutionId(executionId.toString());
         if (snapshot.isPresent()) {
-            PipelineExecutionSnapshot value = snapshot.get();
-            Instant requestedAt = requests.findRequestStatus(executionId)
-                    .map(PipelineExecutionRequestStatus::requestedAt)
-                    .orElse(null);
-            return Optional.of(toStatus(executionId, value, requestedAt));
+            PipelineExecutionRequestStatus accepted = request.orElse(null);
+            return Optional.of(toStatus(
+                    executionId,
+                    snapshot.get(),
+                    accepted == null ? null : accepted.requestedAt(),
+                    accepted == null ? null : accepted.sourceFile()));
         }
 
-        return requests.findRequestStatus(executionId)
-                .map(ExecutionQueryService::queuedStatus);
+        return request.map(ExecutionQueryService::queuedStatus);
     }
 
     /**
@@ -56,7 +57,7 @@ public final class ExecutionQueryService {
             Optional<PipelineExecutionSnapshot> snapshot =
                     executions.findSnapshotByExecutionId(request.executionId().toString());
             recent.add(snapshot
-                    .map(value -> toStatus(request.executionId(), value, request.requestedAt()))
+                    .map(value -> toStatus(request.executionId(), value, request.requestedAt(), request.sourceFile()))
                     .orElseGet(() -> queuedStatus(request)));
         }
         return List.copyOf(recent);
@@ -72,7 +73,8 @@ public final class ExecutionQueryService {
     private static ExecutionStatus toStatus(
             UUID executionId,
             PipelineExecutionSnapshot snapshot,
-            Instant requestedAt) {
+            Instant requestedAt,
+            String sourceFile) {
         return new ExecutionStatus(
                 executionId.toString(),
                 snapshot.pipelineId(),
@@ -81,7 +83,8 @@ public final class ExecutionQueryService {
                 snapshot.errorMessage(),
                 snapshot.startedAt(),
                 snapshot.finishedAt(),
-                requestedAt);
+                requestedAt,
+                sourceFile);
     }
 
     private static ExecutionStatus queuedStatus(PipelineExecutionRequestStatus request) {
@@ -94,7 +97,8 @@ public final class ExecutionQueryService {
                 request.lastError(),
                 null,
                 null,
-                request.requestedAt());
+                request.requestedAt(),
+                request.sourceFile());
     }
 
     public record ExecutionStatus(
@@ -105,7 +109,8 @@ public final class ExecutionQueryService {
             String errorMessage,
             Instant startedAt,
             Instant finishedAt,
-            Instant requestedAt) { }
+            Instant requestedAt,
+            String sourceFile) { }
 
     public record ExecutionSteps(
             String executionId,
