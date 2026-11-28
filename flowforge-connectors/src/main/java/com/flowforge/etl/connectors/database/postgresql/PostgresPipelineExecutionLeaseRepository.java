@@ -25,7 +25,7 @@ public final class PostgresPipelineExecutionLeaseRepository
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO public.ETLExecutionLease
                             (ExecutionId, OwnerId, LeaseUntil, FencingToken)
-                        VALUES (?, ?, CURRENT_TIMESTAMP + (? * INTERVAL '1 second'), 1)
+                        VALUES (?, ?, clock_timestamp() + (? * INTERVAL '1 second'), 1)
                         ON CONFLICT (ExecutionId) DO NOTHING
                         """)) {
                     statement.setString(1, executionId);
@@ -42,9 +42,9 @@ public final class PostgresPipelineExecutionLeaseRepository
                 try (PreparedStatement statement = connection.prepareStatement("""
                         UPDATE public.ETLExecutionLease
                         SET OwnerId = ?,
-                            LeaseUntil = CURRENT_TIMESTAMP + (? * INTERVAL '1 second'),
+                            LeaseUntil = clock_timestamp() + (? * INTERVAL '1 second'),
                             FencingToken = FencingToken + 1
-                        WHERE ExecutionId = ? AND LeaseUntil <= CURRENT_TIMESTAMP
+                        WHERE ExecutionId = ? AND LeaseUntil <= clock_timestamp()
                         RETURNING ExecutionId, OwnerId, LeaseUntil, FencingToken
                         """)) {
                     statement.setString(1, ownerId);
@@ -91,9 +91,9 @@ public final class PostgresPipelineExecutionLeaseRepository
         try (Connection connection = PostgresConnectionFactory.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      UPDATE public.ETLExecutionLease
-                     SET LeaseUntil = CURRENT_TIMESTAMP + (? * INTERVAL '1 second')
+                     SET LeaseUntil = clock_timestamp() + (? * INTERVAL '1 second')
                      WHERE ExecutionId = ? AND OwnerId = ? AND FencingToken = ?
-                       AND LeaseUntil > CURRENT_TIMESTAMP
+                       AND LeaseUntil > clock_timestamp()
                      """)) {
             statement.setInt(1, seconds);
             statement.setString(2, lease.executionId());
@@ -111,7 +111,7 @@ public final class PostgresPipelineExecutionLeaseRepository
         try (Connection connection = PostgresConnectionFactory.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      UPDATE public.ETLExecutionLease
-                     SET OwnerId = NULL, LeaseUntil = CURRENT_TIMESTAMP
+                     SET OwnerId = NULL, LeaseUntil = clock_timestamp()
                      WHERE ExecutionId = ? AND OwnerId = ? AND FencingToken = ?
                      """)) {
             statement.setString(1, lease.executionId());
