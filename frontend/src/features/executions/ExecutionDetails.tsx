@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock3, FileText, LoaderCircle, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock3, Database, FileSearch, FileText, LoaderCircle, Send, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { Status } from '../../components/Status';
 import type { Run } from './types';
 import { useApp } from '../../app/AppProvider';
@@ -163,12 +163,16 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
             const running = item.status === 'RUNNING';
             const skipped = item.status === 'SKIPPED';
             const stateClass = failed ? 'failed' : succeeded ? 'succeeded' : running ? 'running' : skipped ? 'skipped' : 'pending';
-            const Icon = failed ? AlertCircle : succeeded ? CheckCircle2 : running ? LoaderCircle : Clock3;
+            const Icon = failed ? AlertCircle : succeeded ? CheckCircle2 : running ? LoaderCircle : Clock3;\n            const StageIcon = [FileSearch, ShieldCheck, SlidersHorizontal, Database, Send][index];
             return <div className="flow-node-wrap" key={item.node.id}>
               <div className={`flow-connector ${succeeded || failed || skipped ? stateClass : ''}`}><span/></div>
               <button className={`flow-node ${stateClass} ${selectedNodeId === item.node.id ? 'selected' : ''}`} onClick={() => setSelectedNodeId(item.node.id)} aria-pressed={selectedNodeId === item.node.id}>
-                <span className="flow-node-number">{String(index + 1).padStart(2, '0')}</span>
-                <span className="flow-node-main"><b>{item.node.title[language]}</b><small>{item.node.description[language]}</small></span>
+                <span className="flow-node-icon-wrap"><StageIcon size={23}/></span>
+                <span className="flow-node-main">
+                  <span className="flow-node-kicker">{language === 'es' ? `ETAPA ${String(index + 1).padStart(2, '0')}` : language === 'fr' ? `ÉTAPE ${String(index + 1).padStart(2, '0')}` : `STAGE ${String(index + 1).padStart(2, '0')}`}</span>
+                  <b>{item.node.title[language]}</b>
+                  <small>{item.node.description[language]}</small>
+                </span>
                 <span className="flow-node-status"><Icon size={15}/>{statusLabel(item.status, language)}</span>
               </button>
             </div>;
