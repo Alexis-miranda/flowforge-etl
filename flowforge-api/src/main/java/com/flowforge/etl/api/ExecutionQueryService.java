@@ -1,6 +1,7 @@
 package com.flowforge.etl.api;
 
 import com.flowforge.etl.core.execution.PersistedStepExecution;
+import com.flowforge.etl.core.execution.RejectedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -70,6 +71,15 @@ public final class ExecutionQueryService {
                 executions.findStepExecutions(executionId.toString())));
     }
 
+    public Optional<ExecutionRejectedRecords> findRejectedRecords(UUID executionId) {
+        return findStatus(executionId).map(status -> new ExecutionRejectedRecords(
+                status.executionId(),
+                status.sourceFile(),
+                status.sourceFile() == null
+                        ? List.of()
+                        : executions.findRejectedCashRecords(status.sourceFile())));
+    }
+
     private static ExecutionStatus toStatus(
             UUID executionId,
             PipelineExecutionSnapshot snapshot,
@@ -118,6 +128,15 @@ public final class ExecutionQueryService {
             int totalRecords,
             int validRecords,
             int rejectedRecords) { }
+
+    public record ExecutionRejectedRecords(
+            String executionId,
+            String sourceFile,
+            List<RejectedCashRecord> records) {
+        public ExecutionRejectedRecords {
+            records = List.copyOf(records);
+        }
+    }
 
     public record ExecutionSteps(
             String executionId,
