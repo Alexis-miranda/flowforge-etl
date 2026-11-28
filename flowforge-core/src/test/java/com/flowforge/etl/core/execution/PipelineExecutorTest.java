@@ -65,6 +65,41 @@ class PipelineExecutorTest {
 
 
     @Test
+    void shouldPersistPartialSuccessAndCashRecordCounts() {
+        InMemoryPipelineExecutionRepository repository =
+                new InMemoryPipelineExecutionRepository();
+        StepExecutor validatingExecutor = new StepExecutor() {
+            @Override
+            public StepType supportedType() {
+                return StepType.TRANSFORM;
+            }
+
+            @Override
+            public void execute(PipelineStep step, PipelineExecutionContext context) {
+                context.put("cash.totalRecords", 100);
+                context.put("cash.validRecords", 83);
+                context.put("cash.rejectedRecords", 17);
+            }
+        };
+        PipelineExecutor executor = new PipelineExecutor(
+                List.of(validatingExecutor), null, repository);
+
+        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
+                createStep("validate-cash", StepType.TRANSFORM, 1))));
+
+        assertEquals(PipelineStatus.PARTIAL_SUCCESS, result.status());
+        assertEquals(100, result.totalRecords());
+        assertEquals(83, result.validRecords());
+        assertEquals(17, result.rejectedRecords());
+        var snapshot = repository.findSnapshotByExecutionId(result.executionId())
+                .orElseThrow();
+        assertEquals(PipelineStatus.PARTIAL_SUCCESS, snapshot.status());
+        assertEquals(100, snapshot.totalRecords());
+        assertEquals(83, snapshot.validRecords());
+        assertEquals(17, snapshot.rejectedRecords());
+    }
+
+    @Test
     void shouldPreserveSuppliedExecutionIdInResult() {
         PipelineExecutor executor = new PipelineExecutor(List.of());
         PipelineDefinition pipeline = createPipeline(List.of());
