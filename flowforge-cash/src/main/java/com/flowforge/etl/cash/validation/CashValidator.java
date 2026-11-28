@@ -95,7 +95,7 @@ public class CashValidator implements StepExecutor {
         context.put(rejectedOutputKey, List.copyOf(rejectedRecords));
 
         if (Boolean.parseBoolean(
-                step.configuration().getOrDefault("failOnRejected", "false"))
+                step.configuration().get("failOnRejected"))
                 && !rejectedRecords.isEmpty()) {
             throw new IllegalArgumentException(rejectionSummary(rejectedRecords));
         }
