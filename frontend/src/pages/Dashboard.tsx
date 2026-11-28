@@ -17,6 +17,7 @@ function formatApiDate(value?: string | number | null): string {
 
 function toRunStatus(status: string, startedAt?: string | null): RunStatus {
   const normalized = status.toUpperCase();
+  if (normalized === 'PARTIAL_SUCCESS') return 'PartialSuccess';
   if (['SUCCEEDED', 'SUCCESS', 'COMPLETED'].includes(normalized)) return 'Succeeded';
   if (normalized === 'FAILED') return 'Failed';
   if (normalized === 'QUEUED' || normalized === 'PENDING') return 'Queued';
@@ -48,6 +49,7 @@ export default function Dashboard() {
         requestedAt?: string | number | null; startedAt?: string | null;
         finishedAt?: string | null; errorMessage?: string | null;
         sourceFile?: string | null; failedStepId?: string | null;
+        totalRecords?: number; validRecords?: number; rejectedRecords?: number;
       }>;
       const actualRuns: Run[] = payload.map(item => ({
         id: item.executionId,
@@ -58,7 +60,10 @@ export default function Dashboard() {
         status: toRunStatus(item.status, item.startedAt),
         errorMessage: item.errorMessage,
         sourceFile: item.sourceFile,
-        failedStepId: item.failedStepId
+        failedStepId: item.failedStepId,
+        totalRecords: item.totalRecords,
+        validRecords: item.validRecords,
+        rejectedRecords: item.rejectedRecords
       }));
       setRuns(actualRuns);
       setSelected(current => current ? actualRuns.find(run => run.id === current.id) ?? null : null);
