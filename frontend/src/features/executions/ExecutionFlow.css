@@ -430,3 +430,13 @@
 :root[data-theme="light"] .flow-branch-card.rejected{background:#fff3f2;border-color:#efc2be;color:#b34b44}
 :root[data-theme="light"] .flow-branch-card small{color:#657888}
 @media(max-width:420px){.flow-record-summary{gap:5px}.flow-record-summary>div{padding:8px}.flow-record-summary small{font-size:8px}.flow-branch-grid{gap:6px}.flow-branch-card{padding:8px}}
+
+.flow-rejected-details{margin-top:5px;padding-top:7px;border-top:1px solid rgba(255,133,133,.3)}
+.flow-rejected-details>summary{font-size:9px;font-weight:700;cursor:pointer;color:inherit}
+.flow-rejected-row{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding:8px;border-radius:7px;background:rgba(12,8,15,.25);color:#f0d7d8}
+.flow-rejected-row>b{font-size:9px;color:#ffaaaa}
+.flow-rejected-row>span{font-size:9px;overflow-wrap:anywhere}
+.flow-rejected-row>strong{font-size:9px;color:#ffaaaa;overflow-wrap:anywhere}
+.flow-rejected-row details{margin-top:3px}
+.flow-rejected-row details>summary{font-size:8px;cursor:pointer;color:#e0b7b8}
+.flow-rejected-row code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:8px;margin-top:5px;color:#f1dada}
