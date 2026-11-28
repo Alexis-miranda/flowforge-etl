@@ -29,9 +29,9 @@ export function ExecutionsTable({ runs, filter, query, selectedRunId, onFilterCh
       <div className="search"><Search size={15}/><input aria-label={t('searchExecutions')} value={query} onChange={e => onQueryChange(e.target.value)} placeholder={t('searchExecutions')}/></div>
     </div>
     <div className="table-wrap"><table><thead><tr>
-      <th>{t('execution')}</th><th>{t('pipeline')}</th><th>{language === 'es' ? 'FECHA' : language === 'fr' ? 'DATE' : 'DATE'}</th><th>{t('status')}</th>
+      <th>{t('execution')}</th><th>{language === 'es' ? 'ARCHIVO' : language === 'fr' ? 'FICHIER' : 'FILE'}</th><th>{t('pipeline')}</th><th>{language === 'es' ? 'FECHA' : language === 'fr' ? 'DATE' : 'DATE'}</th><th>{t('status')}</th>
     </tr></thead><tbody>{runs.map(run => <tr key={run.id} onClick={() => onSelectRun(run)} className={selectedRunId === run.id ? 'selected-row' : ''}>
-      <td><b className="run-id">{run.id}</b></td><td>{run.pipeline}</td><td>{run.startedAt ? run.startedAt : run.requestedAt}</td><td><Status status={run.status}/></td>
+      <td><b className="run-id">{run.id}</b></td><td><span className="file-cell">{run.sourceFile || '—'}</span></td><td>{run.pipeline}</td><td>{run.startedAt ? run.startedAt : run.requestedAt}</td><td><Status status={run.status}/></td>
     </tr>)}</tbody></table>{runs.length === 0 && <div className="empty">{t('noExecutions')}</div>}</div>
   </section>;
 }
