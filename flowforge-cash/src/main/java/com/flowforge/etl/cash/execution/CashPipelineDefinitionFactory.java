@@ -84,7 +84,8 @@ public final class CashPipelineDefinitionFactory {
                                         "connector", "cash-validator",
                                         "inputKey", "rawCashRecords",
                                         "validOutputKey", "validCash",
-                                        "rejectedOutputKey", "rejectedCash"
+                                        "rejectedOutputKey", "rejectedCash",
+                                        "failOnRejected", "true"
                                 ))
                         ),
                         new PipelineStep(
