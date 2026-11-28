@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS public.etlexecution (
     errormessage TEXT,
     startedat TIMESTAMPTZ NOT NULL,
     finishedat TIMESTAMPTZ,
-    CHECK (finishedat IS NULL OR finishedat >= startedat)
+    CHECK (
+        (status = 'RUNNING' AND finishedat IS NULL)
+        OR (status IN ('SUCCEEDED', 'FAILED')
+            AND finishedat IS NOT NULL AND finishedat >= startedat)
+    )
 );
 
 CREATE INDEX IF NOT EXISTS ix_etlexecution_pipelineid_startedat
