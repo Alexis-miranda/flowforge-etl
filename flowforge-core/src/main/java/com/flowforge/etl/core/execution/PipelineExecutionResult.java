@@ -70,7 +70,7 @@ public record PipelineExecutionResult(
             throw new IllegalArgumentException(
                     "Failed executions must include an error message");
         }
-        if (status != PipelineStatus.FAILED
+        if ((status == PipelineStatus.SUCCEEDED || status == PipelineStatus.PARTIAL_SUCCESS)
                 && (failedStepId != null || errorMessage != null)) {
             throw new IllegalArgumentException(
                     "Successful executions must not contain failure details");
@@ -111,7 +111,8 @@ public record PipelineExecutionResult(
             }
         }
 
-        if (pipelineStatus == PipelineStatus.SUCCEEDED) {
+        if (pipelineStatus == PipelineStatus.SUCCEEDED
+                || pipelineStatus == PipelineStatus.PARTIAL_SUCCESS) {
             if (failedIndex >= 0 || stepHistory.stream().anyMatch(
                     record -> record.status() != StepExecutionStatus.SUCCEEDED)) {
                 throw new IllegalArgumentException(
@@ -145,7 +146,12 @@ public record PipelineExecutionResult(
     }
 
     public boolean succeeded() {
-        return status == PipelineStatus.SUCCEEDED;
+        return status == PipelineStatus.SUCCEEDED
+                || status == PipelineStatus.PARTIAL_SUCCESS;
+    }
+
+    public boolean partiallySucceeded() {
+        return status == PipelineStatus.PARTIAL_SUCCESS;
     }
 
     public Duration duration() {
