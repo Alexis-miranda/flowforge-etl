@@ -2,9 +2,7 @@ package com.flowforge.etl.cash.worker;
 
 import com.flowforge.etl.cash.execution.CashPipelineExecutionRequestResolver;
 import com.flowforge.etl.cash.execution.PipelineExecutorFactory;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionLeaseRepository;
-import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutionRepository;
+import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
 import com.flowforge.etl.core.repository.PipelineExecutionLeaseRepository;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.consumer.LeaseProtectedPipelineExecutionRequestHandler;
@@ -56,10 +54,15 @@ public final class CashPipelineWorker implements AutoCloseable {
     }
 
     public static CashPipelineWorker createFromEnvironment() throws Exception {
-        if (!SqlServerConnectionFactory.isConfigured()) {
-            throw new IllegalStateException(
-                    "SQL Server must be configured with FLOWFORGE_DB_JDBC_URL, "
-                            + "FLOWFORGE_DB_USER and FLOWFORGE_DB_PASSWORD");
+        DatabaseAdapterFactory.Provider databaseProvider =
+                DatabaseAdapterFactory.providerFromEnvironment();
+        if (databaseProvider == DatabaseAdapterFactory.Provider.POSTGRESQL
+                && !com.flowforge.etl.connectors.database.postgresql.PostgresConnectionFactory.isConfigured()) {
+            throw new IllegalStateException("PostgreSQL database connection settings are incomplete");
+        }
+        if (databaseProvider == DatabaseAdapterFactory.Provider.SQLSERVER
+                && !com.flowforge.etl.connectors.database.sqlserver.SqlServerConnectionFactory.isConfigured()) {
+            throw new IllegalStateException("SQL Server database connection settings are incomplete");
         }
 
         String rabbitUri = requiredEnvironmentVariable("FLOWFORGE_RABBITMQ_URI");
@@ -110,9 +113,9 @@ public final class CashPipelineWorker implements AutoCloseable {
             channel.queueDeclare(deadLetterQueue, true, false, false, Map.of());
 
             PipelineExecutionRepository executionRepository =
-                    new SqlServerPipelineExecutionRepository();
+                    DatabaseAdapterFactory.executionRepository();
             PipelineExecutionLeaseRepository leaseRepository =
-                    new SqlServerPipelineExecutionLeaseRepository();
+                    DatabaseAdapterFactory.leaseRepository();
 
             var executor = PipelineExecutorFactory.create(null, executionRepository);
             var resolver = new CashPipelineExecutionRequestResolver(executor);
