@@ -100,7 +100,15 @@ function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
   translated = translated.replace(/Unsupported currency/gi, words.unsupportedCurrency);
   translated = translated.replace(/Invalid amount/gi, words.invalidAmount);
   translated = translated.replace(/Missing required field/gi, words.missingField);
+  translated = translated.replace(/Missing accountCode/gi, language === 'es' ? 'Falta accountCode' : 'accountCode manquant');
+  translated = translated.replace(/Missing adjustmentId/gi, language === 'es' ? 'Falta adjustmentId' : 'adjustmentId manquant');
+  translated = translated.replace(/Missing currency/gi, language === 'es' ? 'Falta currency' : 'Devise manquante');
+  translated = translated.replace(/Missing amount/gi, language === 'es' ? 'Falta amount' : 'Montant manquant');
+  translated = translated.replace(/Amount must be zero or positive/gi, language === 'es' ? 'El importe debe ser cero o positivo' : 'Le montant doit être nul ou positif');
   translated = translated.replace(/Invalid record/gi, words.invalidRecord);
+  translated = translated.replace(/Cash validation rejected all (\\d+) record\\(s\\); no valid records were available to publish/gi,
+    language === 'es' ? 'Se rechazaron los $1 registros: no había registros válidos para publicar'
+      : 'Tous les $1 enregistrements ont été rejetés : aucun enregistrement valide à publier');
   translated = translated.replace(/No se pudo subir el CSV\./gi, language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'No se pudo subir el CSV.');
   if (translated === message) return words.unknown;
   return translated;
@@ -239,7 +247,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                       <span>{words.account}: {record.accountCode || '—'}</span>
                       <span>{words.adjustment}: {record.adjustmentId || '—'}</span>
                       <span>{record.currency || '—'} · {record.amount || '—'}</span>
-                      <strong>{record.rejectionReason}</strong>
+                      <strong>{translateError(record.rejectionReason, language)}</strong>
                       {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
                     </div>)}
                   </details>}
