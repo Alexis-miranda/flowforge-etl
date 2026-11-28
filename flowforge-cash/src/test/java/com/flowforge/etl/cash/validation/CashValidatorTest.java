@@ -281,15 +281,20 @@ class CashValidatorTest {
                 cashRecordWithCurrency("ABC")
         ));
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> validator.execute(step, context)
-        );
+        assertDoesNotThrow(() -> validator.execute(step, context));
 
-        assertTrue(exception.getMessage().contains("row 2: Unsupported currency: XYZ"));
-        assertTrue(exception.getMessage().contains("row 3: Unsupported currency: ABC"));
         assertEquals(1, context.get("valid", List.class).size());
         assertEquals(2, context.get("rejected", List.class).size());
+        assertEquals(3, context.get("cash.totalRecords", Integer.class));
+        assertEquals(1, context.get("cash.validRecords", Integer.class));
+        assertEquals(2, context.get("cash.rejectedRecords", Integer.class));
+        assertEquals("PARTIAL_SUCCESS", context.get("cash.processingStatus", String.class));
+        assertEquals("Unsupported currency: XYZ",
+                ((Map<?, ?>) ((List<?>) context.get("rejected", List.class)).get(0))
+                        .get("rejectionReason"));
+        assertEquals("Unsupported currency: ABC",
+                ((Map<?, ?>) ((List<?>) context.get("rejected", List.class)).get(1))
+                        .get("rejectionReason"));
     }
 
     @Test
