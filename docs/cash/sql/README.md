@@ -1,4 +1,8 @@
-# SQL Server setup
+# Database setup
+
+For PostgreSQL (the default development provider), use the equivalent schema and setup instructions in [docs/postgresql/README.md](../../postgresql/README.md). The Cash worker, Cash staging loader, and output-delivery repository now resolve the configured provider through the database adapter boundary.
+
+The SQL Server scripts below remain available for installations using the legacy SQL Server adapter. They are not required when running with PostgreSQL.
 
 The first FlowForge Cash workflow expects a SQL Server database named
 `FlowForgeETL_Dev`.
@@ -32,7 +36,7 @@ before applying schema changes to a database containing business data.
 
 ## 3. Configure the application
 
-Set these environment variables for the process that runs Maven or the Cash CLI:
+Set these environment variables for the process that runs Maven or the Cash CLI. Also set `FLOWFORGE_DB_PROVIDER=sqlserver`:
 
 - `FLOWFORGE_DB_JDBC_URL`
 - `FLOWFORGE_DB_USER`
