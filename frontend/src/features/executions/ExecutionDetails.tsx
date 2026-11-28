@@ -163,7 +163,8 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
             const running = item.status === 'RUNNING';
             const skipped = item.status === 'SKIPPED';
             const stateClass = failed ? 'failed' : succeeded ? 'succeeded' : running ? 'running' : skipped ? 'skipped' : 'pending';
-            const Icon = failed ? AlertCircle : succeeded ? CheckCircle2 : running ? LoaderCircle : Clock3;\n            const StageIcon = [FileSearch, ShieldCheck, SlidersHorizontal, Database, Send][index];
+            const Icon = failed ? AlertCircle : succeeded ? CheckCircle2 : running ? LoaderCircle : Clock3;
+            const StageIcon = [FileSearch, ShieldCheck, SlidersHorizontal, Database, Send][index];
             return <div className="flow-node-wrap" key={item.node.id}>
               <div className={`flow-connector ${succeeded || failed || skipped ? stateClass : ''}`}><span/></div>
               <button className={`flow-node ${stateClass} ${selectedNodeId === item.node.id ? 'selected' : ''}`} onClick={() => setSelectedNodeId(item.node.id)} aria-pressed={selectedNodeId === item.node.id}>
