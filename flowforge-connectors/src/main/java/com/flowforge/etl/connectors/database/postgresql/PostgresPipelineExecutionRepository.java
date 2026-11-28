@@ -3,6 +3,7 @@ package com.flowforge.etl.connectors.database.postgresql;
 
 import com.flowforge.etl.core.domain.PipelineStatus;
 import com.flowforge.etl.core.execution.PipelineExecutionResult;
+import com.flowforge.etl.core.execution.RejectedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.PersistedStepExecutionStatus;
@@ -326,6 +327,40 @@ public final class PostgresPipelineExecutionRepository
                     "Could not find pipeline execution result",
                     exception);
         }
+    }
+
+
+    @Override
+    public List<RejectedCashRecord> findRejectedCashRecords(String sourceFile) {
+        requireText(sourceFile, "Source file");
+        String sql = """
+                SELECT SourceRowNumber, AccountCode, AdjustmentId, Currency,
+                       CAST(Amount AS VARCHAR(50)) AS Amount,
+                       RawRecord, RejectionReason
+                FROM public.T_MASTER_CASH
+                WHERE SourceFile = ? AND ProcessingStatus = 'REJECTED'
+                ORDER BY SourceRowNumber
+                """;
+        List<RejectedCashRecord> records = new ArrayList<>();
+        try (Connection connection = PostgresConnectionFactory.openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sourceFile);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    records.add(new RejectedCashRecord(
+                            resultSet.getLong("SourceRowNumber"),
+                            resultSet.getString("AccountCode"),
+                            resultSet.getString("AdjustmentId"),
+                            resultSet.getString("Currency"),
+                            resultSet.getString("Amount"),
+                            resultSet.getString("RawRecord"),
+                            resultSet.getString("RejectionReason")));
+                }
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not read rejected cash rows", exception);
+        }
+        return List.copyOf(records);
     }
 
     private static void bindSnapshot(
