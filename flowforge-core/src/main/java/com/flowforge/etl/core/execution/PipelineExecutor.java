@@ -123,7 +123,7 @@ public class PipelineExecutor {
             execution.completeSuccessfully();
         }
         notifyStatus(pipeline.id(), execution.status());
-        return persistence.persistResult(toResult(execution, null, null, history));
+        return persistence.persistResult(toResult(execution, null, null, history, context));
     }
 
     private void validatePipeline(PipelineDefinition pipeline) {
@@ -141,14 +141,22 @@ public class PipelineExecutor {
         }
         execution.fail();
         notifyStatus(pipelineId, execution.status());
-        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history));
+        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history, null));
     }
 
     private PipelineExecutionResult toResult(PipelineExecution execution, String failedStepId,
-            String errorMessage, StepExecutionHistory history) {
+            String errorMessage, StepExecutionHistory history,
+            PipelineExecutionContext context) {
+        int total = context == null ? 0 : valueOrZero(context.get("cash.totalRecords", Integer.class));
+        int valid = context == null ? 0 : valueOrZero(context.get("cash.validRecords", Integer.class));
+        int rejected = context == null ? 0 : valueOrZero(context.get("cash.rejectedRecords", Integer.class));
         return new PipelineExecutionResult(execution.executionId(), execution.pipelineId(),
                 execution.status(), failedStepId, errorMessage, execution.startedAt(),
-                execution.finishedAt(), history.records());
+                execution.finishedAt(), history.records(), total, valid, rejected);
+    }
+
+    private int valueOrZero(Integer value) {
+        return value == null ? 0 : value;
     }
 
     /** Notifies the listener without interrupting execution if it fails. */
