@@ -16,8 +16,10 @@ import java.util.List;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({ExecutionController.class, UserAdministrationController.class})
@@ -50,6 +52,18 @@ class ApiSecurityTest {
 
     @MockitoBean
     private PipelineExecutionRepository executionRepository;
+
+    @Test
+    void csvUploadCorsPreflightAllowsSourceCodeHeader() throws Exception {
+        mvc.perform(options("/api/uploads")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers",
+                                "authorization,content-type,x-file-name,x-source-code"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().exists("Access-Control-Allow-Headers"));
+    }
 
     @Test
     void shouldRequireAuthenticationForExecutionHistory() throws Exception {
