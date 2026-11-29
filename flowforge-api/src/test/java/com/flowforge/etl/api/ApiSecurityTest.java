@@ -67,7 +67,6 @@ class ApiSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "viewer", roles = "VIEWER")
     void viewerCannotUploadCsvFiles() throws Exception {
         mvc.perform(post("/api/uploads").with(user("viewer").roles("VIEWER"))
                         .header("X-File-Name", "input.csv")
