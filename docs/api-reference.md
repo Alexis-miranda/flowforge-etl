@@ -1,6 +1,8 @@
 # REST API reference
 
-The API accepts Cash execution requests through the SQL Server transactional outbox. A scheduled dispatcher publishes pending requests to RabbitMQ; the API does not execute ETL steps itself.
+The Spring Boot API accepts Cash execution requests, persists them in PostgreSQL and dispatches pending outbox messages to RabbitMQ. The API accepts work; the separate Cash worker executes ETL steps.
+
+Default local base URL: `http://127.0.0.1:8080`.
 
 ## Configuration
 
@@ -11,13 +13,18 @@ Required environment variables:
 - `FLOWFORGE_DB_PASSWORD`
 - `FLOWFORGE_RABBITMQ_URI`
 
-Optional settings:
+The API uses PostgreSQL and initializes the application-user table from `flowforge-api/src/main/resources/schema.sql`. The execution/Cash PostgreSQL baseline is in `docs/postgresql`.
+
+Initial administrator bootstrap variables (required only when the database has no ADMIN):
+
+- `FLOWFORGE_ADMIN_USERNAME`
+- `FLOWFORGE_ADMIN_PASSWORD` (at least 12 characters)
 
 | Variable | Default |
 | --- | --- |
-| `FLOWFORGE_RABBITMQ_QUEUE` | `flowforge.pipeline.requests` |
 | `FLOWFORGE_API_HOST` | `127.0.0.1` |
 | `FLOWFORGE_API_PORT` | `8080` |
+| `FLOWFORGE_RABBITMQ_QUEUE` | `flowforge.pipeline.requests` |
 | `FLOWFORGE_API_DISPATCH_INTERVAL_MILLIS` | `1000` |
 | `FLOWFORGE_API_DISPATCH_BATCH_SIZE` | `50` |
 | `FLOWFORGE_API_PUBLISH_CONFIRM_TIMEOUT_MILLIS` | `5000` |
@@ -25,23 +32,31 @@ Optional settings:
 | `FLOWFORGE_OUTPUT_DIR` | `data/output` |
 | `FLOWFORGE_BACK_OFFICE_CODE` | `BNYM` |
 
-If `FLOWFORGE_RABBITMQ_DEAD_LETTER_EXCHANGE` is configured, use the same value in the API and worker so their queue declarations match.
+If `FLOWFORGE_RABBITMQ_DEAD_LETTER_EXCHANGE` is configured, use the same value in API and worker so queue declarations match.
 
 ## Endpoints
 
-| Method and path | Purpose |
-| --- | --- |
-| `POST /api/executions` | Submit a Cash execution request. Returns `202 Accepted` with an execution ID and `QUEUED` status. |
-| `POST /api/uploads` | Upload a raw CSV request body. Set `X-File-Name` to the URL-encoded filename and `Content-Type: text/csv`. Stores the file, then enqueues a Cash execution. Maximum 25 MiB. |
-| `GET /api/executions?limit=25` | List recent executions. Limit defaults to 25 and must be between 1 and 100. |
-| `GET /api/executions/{executionId}` | Read request-delivery and execution status. |
-| `GET /api/executions/{executionId}/steps` | Read persisted step states; returns an empty list before execution starts. |
-| `GET /api/auth/me` | Return the authenticated username and roles. |
-| `GET /api/users` | List users (ADMIN only). |
-| `POST /api/users` | Create an ADMIN or VIEWER account (ADMIN only). |
-| `PATCH /api/users/{username}/enabled` | Enable or disable an account (ADMIN only). |
+All routes below require HTTP Basic authentication unless explicitly stated. CORS preflight (`OPTIONS`) is permitted.
 
-## Example request
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/auth/me` | Authenticated | Return current username and roles. |
+| `GET /api/executions?limit=25` | ADMIN, VIEWER | List recent executions. Limit defaults to 25 and must be 1–100. |
+| `GET /api/executions/{id}` | ADMIN, VIEWER | Read request/execution status. |
+| `GET /api/executions/{id}/steps` | ADMIN, VIEWER | Read persisted step states. |
+| `GET /api/executions/{id}/cash-records` | ADMIN, VIEWER | Read accepted Cash records. |
+| `GET /api/executions/{id}/rejected-records` | ADMIN, VIEWER | Read rejected Cash records. |
+| `POST /api/executions` | ADMIN | Submit a Cash execution request. Returns `202 Accepted`. |
+| `POST /api/uploads` | ADMIN | Upload a raw CSV body and enqueue a Cash execution. Maximum 25 MiB. |
+| `GET /api/users` | ADMIN | List user accounts. |
+| `POST /api/users` | ADMIN | Create an ADMIN or VIEWER account. |
+| `PATCH /api/users/{username}/enabled` | ADMIN | Enable or disable an account. |
+
+Unknown routes and unsupported methods are denied by the security filter chain.
+
+## Submit an execution
+
+Example request:
 
 ```json
 {
@@ -56,38 +71,48 @@ If `FLOWFORGE_RABBITMQ_DEAD_LETTER_EXCHANGE` is configured, use the same value i
 }
 ```
 
-The required Cash parameters are `input`, `backOfficeCode`, and `outputDirectory`. File accessibility is validated by the worker because the API and worker may run on different hosts.
+Required Cash parameters are `input`, `backOfficeCode` and `outputDirectory`. The input path must be readable by the worker process.
+
+## Upload a CSV
+
+`POST /api/uploads` accepts the raw CSV bytes. Supply the URL-encoded original filename in `X-File-Name` and use `Content-Type: text/csv`. The endpoint rejects empty files, non-CSV/invalid filenames and bodies larger than 25 MiB. It stores the file under `FLOWFORGE_UPLOAD_DIR`, then queues a Cash request.
+
+The API and worker must share the same path (for example, a common local directory or mounted volume). The current implementation writes to the API host filesystem; it is not object storage.
 
 ## Status semantics
 
-- `QUEUED`: the request is waiting in the SQL Server outbox.
-- `DISPATCHED`: RabbitMQ confirmed publication, but the worker has not yet created an execution snapshot.
-- After the worker starts, the persisted execution status is returned.
+- `QUEUED`: request and outbox message have been accepted and persisted.
+- `DISPATCHED`: RabbitMQ confirmed publication, but the worker may not yet have created the execution snapshot.
+- Once the worker starts, execution and step states are available from the persisted execution repositories.
+
+A request that is dead-lettered before the worker creates an execution snapshot may remain visible as `DISPATCHED`; durable terminal consumer/DLQ outcome tracking is future work.
 
 ## Authentication and authorization
 
-All API endpoints require HTTP Basic authentication except CORS preflight requests. Credentials are checked against the PostgreSQL `flowforge_app_user` table. Passwords are stored as BCrypt hashes (cost factor 12). Authentication is stateless; the dashboard keeps the Basic authorization header in memory and asks the user to sign in again after a page reload.
+Spring Security uses stateless HTTP Basic authentication. User credentials are checked against PostgreSQL table `flowforge_app_user`; passwords are stored as BCrypt hashes (work factor 12). The dashboard keeps the Basic authorization header in memory and asks the user to sign in again after a browser refresh.
 
 | Role | Permissions |
 | --- | --- |
-| `ADMIN` | Read executions, upload CSV files, submit executions, list/create/disable users |
-| `VIEWER` | Read execution history, status, steps, cash records and rejected records |
+| `ADMIN` | Read execution/Cash data, upload CSVs, submit executions, list/create/enable/disable users. |
+| `VIEWER` | Read execution history, status, steps, accepted Cash records and rejected records. |
 
-The first admin is bootstrapped on API startup when no admin exists. Configure `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD`; the password must contain at least 12 characters. The API fails startup rather than creating a default or empty-password admin.
+The first ADMIN is bootstrapped only when no ADMIN exists. There is no default account/password. Configure the bootstrap variables before the first startup. Creating a user requires a username of 3–100 allowed characters, a password of at least 12 characters and role `ADMIN` or `VIEWER`. The API prevents disabling the last enabled ADMIN. The frontend additionally prevents the signed-in user from disabling their own account; direct API self-disable is not separately prohibited when another enabled ADMIN exists.
 
-Create a read-only viewer (admin credentials required):
+Example (run locally; do not place real passwords in shell history):
 
 ```bash
 curl -u "$FLOWFORGE_ADMIN_USERNAME:$FLOWFORGE_ADMIN_PASSWORD" \
   -H 'Content-Type: application/json' \
-  -d '{"username":"viewer1","password":"use-a-unique-password-of-12-chars","role":"VIEWER"}' \
+  -d '{"username":"viewer1","password":"replace-with-a-unique-12-char-password","role":"VIEWER"}' \
   http://127.0.0.1:8080/api/users
 ```
 
-List users with `GET /api/users`. Disable an account with `PATCH /api/users/{username}/enabled` and body `{"enabled":false}`. These endpoints require `ADMIN`.
+## Security and operational limits
 
-The API binds to `127.0.0.1` by default and its CORS allowlist is limited to local Vite origins. HTTP Basic must only be used over loopback or HTTPS. Do not expose this development API to an untrusted network. CORS is not an authentication boundary.
-
-The outbox dispatcher is a single-process polling loop; multiple API instances need an atomic outbox-claim/lease mechanism. A request dead-lettered before the worker creates an execution snapshot may remain reported as `DISPATCHED`; durable consumer/DLQ outcome tracking is future work.
-
-The upload endpoint stores files beneath `FLOWFORGE_UPLOAD_DIR` and passes the absolute path to the Cash worker. The API and worker must share the same filesystem path (or a mounted shared volume); this first local-development implementation writes to the API host's filesystem. The dashboard's Vite origin is allowed for local development only. Uploads are not authenticated, so keep the API bound to loopback and never expose it to an untrusted network. Uploaded files are retained; configure an appropriate cleanup policy before using real or sensitive data.
+- The API binds to `127.0.0.1` by default and CORS is restricted to local Vite development origins.
+- HTTP Basic over plain HTTP is suitable only for loopback/local development. Use HTTPS before any network exposure.
+- CORS is not an authentication boundary.
+- The outbox dispatcher is a single-process polling loop; multiple API instances need atomic outbox claiming/leases.
+- Uploaded files are retained; define cleanup/retention before handling sensitive or production data.
+- Use a shared filesystem or replace path-based upload handoff with object storage for distributed deployment.
+- This API is not production-hardened.
