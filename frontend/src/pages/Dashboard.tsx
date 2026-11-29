@@ -137,7 +137,7 @@ export default function Dashboard() {
     </aside>
     <main className="main">
       <header className="topbar">
-        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
+        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : activeSection === 'sources' ? 'Fuentes' : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
         <div className="top-actions">
           <label className="language-control"><span className="sr-only">{t('language')}</span>
             <select value={language} onChange={event => setLanguage(event.target.value as 'en' | 'es' | 'fr')} aria-label={t('language')}>
