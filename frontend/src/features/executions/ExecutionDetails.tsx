@@ -27,6 +27,17 @@ type RejectedCashRow = {
   rejectionReason: string;
 };
 
+type PersistedCashRow = {
+  sourceRowNumber: number;
+  accountCode?: string | null;
+  adjustmentId?: string | null;
+  currency?: string | null;
+  amount?: string | null;
+  rawRecord?: string | null;
+  processingStatus: string;
+  rejectionReason?: string | null;
+};
+
 type ExecutionDetailsProps = { run: Run; onClose: () => void };
 
 type NodeDefinition = { id: string; title: Record<'en' | 'es' | 'fr', string>; description: Record<'en' | 'es' | 'fr', string> };
@@ -138,12 +149,33 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const [stepsState, setStepsState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [rejectedRows, setRejectedRows] = useState<RejectedCashRow[]>([]);
   const [rejectedRowsState, setRejectedRowsState] = useState<'loading' | 'loaded' | 'error'>('loaded');
+  const [acceptedRows, setAcceptedRows] = useState<PersistedCashRow[]>([]);
+  const [cashRowsState, setCashRowsState] = useState<'loading' | 'loaded' | 'error'>('loaded');
   const [selectedNodeId, setSelectedNodeId] = useState(run.failedStepId || 'extract-cash');
 
   useEffect(() => {
     const controller = new AbortController();
     setStepsState('loading');
     setSelectedNodeId(run.failedStepId || 'extract-cash');
+    if ((run.totalRecords ?? 0) > 0) {
+      setCashRowsState('loading');
+      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/cash-records`, { signal: controller.signal })
+        .then(response => {
+          if (!response.ok) throw new Error(`API responded ${response.status}`);
+          return response.json();
+        })
+        .then(payload => {
+          const records = Array.isArray(payload.records) ? payload.records as PersistedCashRow[] : [];
+          setAcceptedRows(records.filter(record => record.processingStatus === 'ACCEPTED'));
+          setCashRowsState('loaded');
+        })
+        .catch(error => {
+          if (!(error instanceof Error) || error.name !== 'AbortError') setCashRowsState('error');
+        });
+    } else {
+      setAcceptedRows([]);
+      setCashRowsState('loaded');
+    }
     if ((run.rejectedRecords ?? 0) > 0) {
       setRejectedRowsState('loading');
       fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/rejected-records`, { signal: controller.signal })
@@ -254,6 +286,19 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
               {item.node.id === 'validate-cash' && hasRecordMetrics && rejectedCount > 0 && <div className={`flow-branch-grid ${validCount > 0 ? 'has-valid-route' : 'rejected-only'}`}>
                 {validCount > 0 && <div className="flow-branch-card valid">
                   <b>{words.validBranch}</b><strong>{validCount}</strong><small>{words.validRoute}</small>
+                  <details className="flow-rejected-details">
+                    <summary>{language === 'es' ? 'Ver registros válidos' : language === 'fr' ? 'Voir les lignes valides' : 'Review accepted rows'}</summary>
+                    {cashRowsState === 'loading' && <small>{words.loading}</small>}
+                    {cashRowsState === 'error' && <small>{words.loadError}</small>}
+                    {acceptedRows.map(record => <div className="flow-rejected-row" key={record.sourceRowNumber}>
+                      <b>{words.rowNumber} {record.sourceRowNumber}</b>
+                      <span>{words.account}: {record.accountCode || '—'}</span>
+                      <span>{words.adjustment}: {record.adjustmentId || '—'}</span>
+                      <span>{record.currency || '—'} · {record.amount || '—'}</span>
+                      {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
+                    </div>)}
+                    {cashRowsState === 'loaded' && acceptedRows.length === 0 && <small>{language === 'es' ? 'No hay registros aceptados guardados.' : language === 'fr' ? 'Aucune ligne acceptée enregistrée.' : 'No accepted rows were persisted.'}</small>}
+                  </details>
                 </div>}
                 <div className="flow-branch-card rejected">
                   <div className="flow-rejected-node"><AlertCircle size={19}/><span><b>CashRejected</b><small>{words.rejectedNodeDescription}</small></span></div>
