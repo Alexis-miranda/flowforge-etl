@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Moon, Plus, ShieldCheck, Sun, Workflow } from 'lucide-react';
+import { Database, Moon, Plus, ShieldCheck, Sun, Workflow } from 'lucide-react';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
 import type { ExecutionFilter, Run, RunStatus } from '../features/executions/types';
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
@@ -7,6 +7,7 @@ import { NewExecutionModal, type NewExecutionInput, type SourceOption } from '..
 import { useApp } from '../app/AppProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { UserManagement } from '../features/users/UserManagement';
+import { SourceManagement } from '../features/sources/SourceManagement';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
@@ -39,7 +40,7 @@ export default function Dashboard() {
   const [modal, setModal] = useState(false);
   const [selected, setSelected] = useState<Run | null>(null);
   const [notice, setNotice] = useState('');
-  const [activeSection, setActiveSection] = useState<'executions' | 'users'>('executions');
+  const [activeSection, setActiveSection] = useState<'executions' | 'users' | 'sources'>('executions');
 
   const filtered = useMemo(() => runs.filter(run =>
     (filter === 'All runs' || run.status === filter) &&
@@ -127,6 +128,7 @@ export default function Dashboard() {
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flowforge</span><small>ETL</small></div>
       <nav className="admin-nav" aria-label="Navegación principal">
         <button className={activeSection === 'executions' ? 'active' : ''} onClick={() => setActiveSection('executions')}><Workflow size={15}/>Ejecuciones</button>
+        {isAdmin && <button className={activeSection === 'sources' ? 'active' : ''} onClick={() => setActiveSection('sources')}><Database size={15}/>Fuentes</button>}
         {isAdmin && <button className={activeSection === 'users' ? 'active' : ''} onClick={() => setActiveSection('users')}><ShieldCheck size={15}/>Usuarios</button>}
       </nav>
       <div className="sidebar-bottom">
@@ -152,6 +154,13 @@ export default function Dashboard() {
       <div className="page">
         {activeSection === 'users' && isAdmin
           ? <UserManagement authorization={authorization ?? ''} currentUsername={username ?? ''} language={language}/>
+          : activeSection === 'sources' && isAdmin
+            ? <SourceManagement authorization={authorization ?? ''} language={language} onChanged={() => {
+                void fetch(`${API_BASE}/api/sources`, { headers: { Authorization: authorization ?? '' }, cache: 'no-store' })
+                  .then(async response => response.ok ? await response.json() as SourceOption[] : [])
+                  .then(payload => setSources(payload.filter(source => source.enabled)))
+                  .catch(() => setSources([]));
+              }}/>
           : <>
         <div className="welcome">
           <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
