@@ -534,7 +534,9 @@ public final class PostgresPipelineExecutionRepository
                             PersistedStepExecutionStatus.valueOf(resultSet.getString("Status")),
                             startedAt == null ? null : startedAt.toInstant(),
                             finishedAt == null ? null : finishedAt.toInstant(),
-                            classification == null ? null : FailureClassification.valueOf(classification)));
+                            classification == null ? null : FailureClassification.valueOf(classification),
+                            resultSet.getString("ErrorMessage"),
+                            resultSet.getString("SkipReason")));
                 }
             }
         } catch (SQLException exception) {
