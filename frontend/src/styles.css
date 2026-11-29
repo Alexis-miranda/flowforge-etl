@@ -173,3 +173,12 @@
 :root[data-theme="light"] .user-feedback.success{border-color:#cce9dc;background:#edf8f3;color:#176c51}
 @media(max-width:1000px){.users-grid{grid-template-columns:1fr}.user-create-panel{max-width:none}}
 @media(max-width:780px){.admin-nav{padding:16px 4px}.admin-nav button{justify-content:center;padding:10px 4px;font-size:0}.admin-nav button svg{flex-shrink:0}.users-grid{gap:10px}.user-create-panel,.user-list-panel{padding:13px}}
+
+
+/* CASH source registry */
+.source-checkbox{display:flex!important;align-items:center;gap:8px;margin-top:16px!important}
+.source-checkbox input{accent-color:#20b98b}
+.source-header-state{display:block;margin-top:5px;color:#718091;font-size:8px;letter-spacing:.4px}
+.source-table{min-width:640px}
+.source-table .managed-user-name>span{display:flex;flex-direction:column;gap:3px}
+.source-table .managed-user-name small{font-size:9px;color:#8392a2}
