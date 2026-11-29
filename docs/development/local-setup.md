@@ -107,7 +107,8 @@ Start the API from the repository root in a separate terminal after loading the 
 set -a
 source .env
 set +a
-mvn -pl flowforge-api -am spring-boot:run
+mvn -pl flowforge-api -am -DskipTests package
+java -jar flowforge-api/target/flowforge-api-0.1.0-SNAPSHOT.jar
 ```
 
 Both require the database environment variables and `FLOWFORGE_RABBITMQ_URI`. The API additionally requires an initial `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD` only when no ADMIN account exists. The API binds to `127.0.0.1:8080` by default. Start the dashboard with `npm run dev`; sign in using the bootstrap ADMIN credentials. The API uses a scheduled outbox dispatcher to publish requests to RabbitMQ; the worker consumes those requests and runs the Cash pipeline.
