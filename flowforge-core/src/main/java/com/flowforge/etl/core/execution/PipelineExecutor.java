@@ -109,19 +109,31 @@ public class PipelineExecutor {
                         steps, history, exception, stepStartedAt, context);
             }
             context.assertLeaseValid();
-            String processingStatus = context.get("cash.processingStatus", String.class);
-            if ("FAILED".equals(processingStatus)) {
-                String validationError = context.get(
-                        "cash.validationErrorMessage", String.class);
-                return failExecution(execution, pipeline.id(), step, index,
-                        steps, history,
-                        new IllegalStateException(validationError == null
-                                ? "Cash validation failed" : validationError),
-                        stepStartedAt, context);
-            }
             history.recordSucceeded(step, stepStartedAt);
             persistence.persistStepFinish(execution.executionId(),
                     history.records().get(history.records().size() - 1));
+
+            // Even when every row is rejected, let persist-cash commit the
+            // rejected rows before terminating. The FRONT preparation step
+            // is a no-op for an empty valid-record list.
+            String processingStatus = context.get("cash.processingStatus", String.class);
+            if ("FAILED".equals(processingStatus) && "persist-cash".equals(step.id())) {
+                String validationError = context.get(
+                        "cash.validationErrorMessage", String.class);
+                String message = validationError == null
+                        ? "Cash validation failed" : validationError;
+                history.recordSkippedAfterFailure(steps, index, step);
+                List<StepExecutionRecord> records = history.records();
+                for (int skippedIndex = index + 1;
+                     skippedIndex < records.size(); skippedIndex++) {
+                    persistence.persistStepFinish(
+                            execution.executionId(), records.get(skippedIndex));
+                }
+                execution.fail();
+                notifyStatus(pipeline.id(), execution.status());
+                return persistence.persistResult(toResult(
+                        execution, "validate-cash", message, history, context));
+            }
         }
         context.assertLeaseValid();
         Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
