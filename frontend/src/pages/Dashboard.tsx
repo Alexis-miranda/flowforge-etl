@@ -3,7 +3,7 @@ import { Moon, Plus, ShieldCheck, Sun, Workflow } from 'lucide-react';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
 import type { ExecutionFilter, Run, RunStatus } from '../features/executions/types';
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
-import { NewExecutionModal, type NewExecutionInput } from '../features/executions/NewExecutionModal';
+import { NewExecutionModal, type NewExecutionInput, type SourceOption } from '../features/executions/NewExecutionModal';
 import { useApp } from '../app/AppProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { UserManagement } from '../features/users/UserManagement';
@@ -32,6 +32,7 @@ export default function Dashboard() {
   const { authorization, username, roles, logout } = useAuth();
   const isAdmin = roles.includes('ADMIN');
   const [runs, setRuns] = useState<Run[]>([]);
+  const [sources, setSources] = useState<SourceOption[]>([]);
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'error'>('loading');
   const [filter, setFilter] = useState<ExecutionFilter>('All runs');
   const [query, setQuery] = useState('');
@@ -91,14 +92,21 @@ export default function Dashboard() {
   useEffect(() => {
     if (!authorization) return;
     void refreshExecutions();
+    void fetch(`${API_BASE}/api/sources`, {
+      headers: { Authorization: authorization }, cache: 'no-store'
+    }).then(async response => {
+      if (!response.ok) throw new Error(`API responded ${response.status}`);
+      const payload = await response.json() as SourceOption[];
+      setSources(payload.filter(source => source.enabled));
+    }).catch(() => setSources([]));
     const timer = window.setInterval(() => void refreshExecutions(), 5000);
     return () => window.clearInterval(timer);
   }, [authorization]);
 
-  const launch = async ({ file }: NewExecutionInput) => {
+  const launch = async ({ file, sourceCode }: NewExecutionInput) => {
     const response = await fetch(`${API_BASE}/api/uploads`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name), Authorization: authorization ?? '' }, 
+      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name), 'X-Source-Code': sourceCode, Authorization: authorization ?? '' }, 
       body: file
     });
     const payload = await response.json();
@@ -165,6 +173,6 @@ export default function Dashboard() {
       </div>
     </main>
     {selected && <ExecutionDetails run={selected} onClose={() => setSelected(null)}/>}
-    <NewExecutionModal open={modal} notice={notice} onClose={() => setModal(false)} onCreate={launch}/>
+    <NewExecutionModal open={modal} notice={notice} sources={sources} onClose={() => setModal(false)} onCreate={launch}/>
   </div>;
 }
