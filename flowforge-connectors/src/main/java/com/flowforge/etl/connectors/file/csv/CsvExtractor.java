@@ -182,6 +182,16 @@ public class CsvExtractor implements StepExecutor {
                 List<Map<String, String>> records = new ArrayList<>();
 
                 List<String> headers = parser.getHeaderNames();
+                if (headers.isEmpty() || headers.stream().allMatch(String::isBlank)) {
+                    throw new IllegalArgumentException(
+                            "CSV file is missing a header row"
+                    );
+                }
+                if (headers.stream().anyMatch(String::isBlank)) {
+                    throw new IllegalArgumentException(
+                            "CSV header contains a blank column name"
+                    );
+                }
                 validateRequiredHeaders(headers, requiredHeaders);
 
                 for (CSVRecord record : parser) {
@@ -201,6 +211,12 @@ public class CsvExtractor implements StepExecutor {
                     }
 
                     records.add(Map.copyOf(row));
+                }
+
+                if (records.isEmpty()) {
+                    throw new IllegalArgumentException(
+                            "CSV file contains a header but no data records"
+                    );
                 }
 
                 return records;
