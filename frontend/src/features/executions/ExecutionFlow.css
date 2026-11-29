@@ -440,3 +440,45 @@
 .flow-rejected-row details{margin-top:3px}
 .flow-rejected-row details>summary{font-size:8px;cursor:pointer;color:#e0b7b8}
 .flow-rejected-row code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:8px;margin-top:5px;color:#f1dada}
+
+
+/* Execution outcomes: only render the rejected lane when rejected rows exist. */
+.flow-branch-grid.rejected-only{grid-template-columns:minmax(0,1fr);max-width:560px}
+.flow-rejected-node{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #9b414b;border-radius:8px;background:#351b25;color:#ff8c93}
+.flow-rejected-node>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.flow-rejected-node b{font-size:11px;color:#ff9a9f}
+.flow-rejected-node small{font-size:9px;line-height:1.4;color:#e7b4b7}
+.flow-skip-card{margin-top:15px;padding:12px;border:1px dashed #687789;border-radius:9px;background:#1b2734}
+.flow-skip-card>b{font-size:9px;letter-spacing:.7px;color:#b3c0ce}
+.flow-skip-card p{margin:7px 0 0;font-size:10px;line-height:1.55;color:#c0cbd5;overflow-wrap:anywhere}
+:root[data-theme="light"] .flow-rejected-node{background:#fff0f0;border-color:#e6aaa9;color:#a52d32}
+:root[data-theme="light"] .flow-rejected-node b{color:#a52d32}
+:root[data-theme="light"] .flow-rejected-node small{color:#875a5a}
+:root[data-theme="light"] .flow-skip-card{background:#f2f4f6;border-color:#c4ccd4}
+:root[data-theme="light"] .flow-skip-card>b{color:#566779}
+:root[data-theme="light"] .flow-skip-card p{color:#596b7b}
+
+/* File-level outcome counters on the executions dashboard. */
+.execution-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.execution-overview-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:13px 15px;border:1px solid #1d4166;border-radius:11px;background:linear-gradient(145deg,#0d2439,#0a1b2c)}
+.execution-overview-card small{font-size:9px;line-height:1.4;letter-spacing:.45px;text-transform:uppercase;color:#91b4d3}
+.execution-overview-card b{font-size:24px;line-height:1.1;color:#d9edff;font-variant-numeric:tabular-nums}
+.execution-overview-card.success{border-color:#286c59;background:linear-gradient(145deg,#102f28,#12251f)}
+.execution-overview-card.success b{color:#65d889}
+.execution-overview-card.partial{border-color:#8a6b34;background:linear-gradient(145deg,#332a18,#282316)}
+.execution-overview-card.partial b{color:#f1c66e}
+.execution-overview-card.failed{border-color:#8c4247;background:linear-gradient(145deg,#3b1d26,#291a24)}
+.execution-overview-card.failed b{color:#ff8585}
+.execution-overview-note{grid-column:1/-1;margin:-3px 2px 0;font-size:9px;color:#829bb0}
+:root[data-theme="light"] .execution-overview-card{background:#f1f7fb;border-color:#c6d9e8}
+:root[data-theme="light"] .execution-overview-card small{color:#66819a}
+:root[data-theme="light"] .execution-overview-card b{color:#234766}
+:root[data-theme="light"] .execution-overview-card.success{background:#effaf4;border-color:#a9ddc8}
+:root[data-theme="light"] .execution-overview-card.success b{color:#18794e}
+:root[data-theme="light"] .execution-overview-card.partial{background:#fff8e9;border-color:#ead39d}
+:root[data-theme="light"] .execution-overview-card.partial b{color:#805b17}
+:root[data-theme="light"] .execution-overview-card.failed{background:#fff3f2;border-color:#efc2be}
+:root[data-theme="light"] .execution-overview-card.failed b{color:#b34b44}
+:root[data-theme="light"] .execution-overview-note{color:#748494}
+@media(max-width:760px){.execution-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.execution-overview-card{padding:10px}.execution-overview-card b{font-size:20px}}
