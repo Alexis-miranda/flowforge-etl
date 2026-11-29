@@ -296,7 +296,7 @@ class CsvExtractorTest {
         Path csvFile = tempDir.resolve("header-only.csv");
         Files.writeString(
                 csvFile,
-                "accountCode,adjustmentId,currency,amount\\n"
+                "accountCode,adjustmentId,currency,amount\n"
         );
 
         PipelineStep step = new PipelineStep(
@@ -327,7 +327,7 @@ class CsvExtractorTest {
         Path csvFile = tempDir.resolve("data-without-header.csv");
         Files.writeString(
                 csvFile,
-                "ACC-1,ADJ-1,USD,100\\n"
+                "ACC-1,ADJ-1,USD,100\n"
         );
 
         PipelineStep step = new PipelineStep(
