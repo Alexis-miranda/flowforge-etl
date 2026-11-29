@@ -194,7 +194,9 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const rawError = selected?.persisted?.errorMessage || run.errorMessage || '';
   const translatedError = rawError ? translateError(rawError, language) : '';
   const skippedReason = selected?.persisted?.skipReason || '';
-  const translatedSkipReason = skippedReason ? translateError(skippedReason, language) : words.skippedFallback;
+  const translatedSkipReason = skippedReason
+    ? (translateError(skippedReason, language) === words.unknown ? skippedReason : translateError(skippedReason, language))
+    : words.skippedFallback;
   const validCount = run.validRecords ?? 0;
   const rejectedCount = run.rejectedRecords ?? 0;
   const hasRecordMetrics = run.totalRecords !== undefined
