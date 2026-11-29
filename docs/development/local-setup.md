@@ -99,9 +99,18 @@ Recovery entry point: `com.flowforge.etl.cash.cli.CashOutputRecoveryCli`. It ret
 
 Worker entry point: `com.flowforge.etl.cash.worker.CashPipelineWorker`.
 
-API entry point: `com.flowforge.etl.api.FlowForgeApiApplication`.
+API entry point: `com.flowforge.etl.api.FlowForgeApiApplication` (Spring Boot).
 
-Both require the SQL Server environment variables and `FLOWFORGE_RABBITMQ_URI`. The API uses a scheduled outbox dispatcher to publish requests to RabbitMQ; the worker consumes those requests and runs the Cash pipeline.
+Start the API from the repository root in a separate terminal after loading the environment:
+
+```bash
+set -a
+source .env
+set +a
+mvn -pl flowforge-api -am spring-boot:run
+```
+
+Both require the database environment variables and `FLOWFORGE_RABBITMQ_URI`. The API additionally requires an initial `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD` only when no ADMIN account exists. The API binds to `127.0.0.1:8080` by default. Start the dashboard with `npm run dev`; sign in using the bootstrap ADMIN credentials. The API uses a scheduled outbox dispatcher to publish requests to RabbitMQ; the worker consumes those requests and runs the Cash pipeline.
 
 The API's JSON execution endpoint carries an input-file path. The dashboard upload endpoint first writes the CSV to disk, then enqueues that path. The path must be readable by the worker, and the worker must have access to the output directory. For separate hosts, use a shared filesystem or an explicit file-transfer mechanism. A producer's local path is not automatically available to a remote worker.
 
