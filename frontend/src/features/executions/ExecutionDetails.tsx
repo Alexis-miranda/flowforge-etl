@@ -47,7 +47,7 @@ const copy = {
     skipReason: 'WHY WAS THIS SKIPPED?', skippedFallback: 'This stage was not executed because an earlier stage did not complete.', rejectedNodeDescription: 'Rejected rows and their validation reasons are retained in CashRejected.',
     selectedNode: 'Selected node', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
     succeeded: 'Completed', partialSuccess: 'Partial success', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
-    recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records',
+    recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records', validPercent: 'Valid', rejectedPercent: 'Rejected',
     validBranch: 'VALID BRANCH', rejectedBranch: 'REJECTED BRANCH', validRoute: 'Continue through prepare, persist and publish', rejectedRoute: 'Saved in CashRejected with row number and rejection reason',
     reviewRejectedRows: 'Review rejected rows', rowNumber: 'Row', account: 'Account', adjustment: 'Adjustment', rejectionReason: 'Rejection reason', rawRow: 'Original row data',
     genericError: 'The execution could not be completed.', unknown: 'The backend returned an error that has no translated description yet.',
@@ -62,7 +62,7 @@ const copy = {
     skipReason: '¿POR QUÉ SE OMITIÓ?', skippedFallback: 'Esta etapa no se ejecutó porque una etapa anterior no pudo completarse.', rejectedNodeDescription: 'Las filas rechazadas y sus motivos de validación se conservan en CashRejected.',
     selectedNode: 'Nodo seleccionado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
     succeeded: 'Completado', partialSuccess: 'Éxito parcial', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
-    recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados',
+    recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados', validPercent: 'Buenos', rejectedPercent: 'Malos',
     validBranch: 'RAMA VÁLIDA', rejectedBranch: 'RAMA DE RECHAZOS', validRoute: 'Continúan por preparación, persistencia y publicación', rejectedRoute: 'Guardados en CashRejected con número de fila y motivo del rechazo',
     reviewRejectedRows: 'Ver registros rechazados', rowNumber: 'Fila', account: 'Cuenta', adjustment: 'Ajuste', rejectionReason: 'Motivo del rechazo', rawRow: 'Datos originales de la fila',
     genericError: 'No se pudo completar la ejecución.', unknown: 'El backend devolvió un error cuya descripción todavía no está traducida.',
@@ -77,7 +77,7 @@ const copy = {
     skipReason: 'POURQUOI CETTE ÉTAPE A-T-ELLE ÉTÉ IGNORÉE ?', skippedFallback: 'Cette étape n’a pas été exécutée car une étape précédente n’a pas abouti.', rejectedNodeDescription: 'Les lignes rejetées et leurs motifs de validation sont conservés dans CashRejected.',
     selectedNode: 'Nœud sélectionné', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
     succeeded: 'Terminé', partialSuccess: 'Succès partiel', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
-    recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés',
+    recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés', validPercent: 'Valides', rejectedPercent: 'Rejetés',
     validBranch: 'BRANCHE VALIDE', rejectedBranch: 'BRANCHE DES REJETS', validRoute: 'Continuent vers la préparation, la persistance et la publication', rejectedRoute: 'Enregistrés dans CashRejected avec le numéro de ligne et le motif du rejet',
     reviewRejectedRows: 'Voir les lignes rejetées', rowNumber: 'Ligne', account: 'Compte', adjustment: 'Ajustement', rejectionReason: 'Motif du rejet', rawRow: 'Données originales de la ligne',
     genericError: 'L’exécution n’a pas pu aboutir.', unknown: 'Le backend a renvoyé une erreur dont la description n’est pas encore traduite.',
@@ -201,6 +201,10 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const rejectedCount = run.rejectedRecords ?? 0;
   const hasRecordMetrics = run.totalRecords !== undefined
     && ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status);
+  const totalCount = run.totalRecords ?? 0;
+  const validPercent = totalCount > 0 ? (validCount / totalCount) * 100 : 0;
+  const rejectedPercent = totalCount > 0 ? (rejectedCount / totalCount) * 100 : 0;
+  const formatPercent = (value: number) => `${Math.round(value * 10) / 10}%`;
 
   const dateLabel = (value: string | null) => value || words.unavailable;
 
@@ -220,9 +224,10 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         <section className="flow-canvas">
           <div className="flow-section-title"><div><h3>{words.flow}</h3><p>{language === 'es' ? 'Recorrido real de los datos por cada etapa' : language === 'fr' ? 'Parcours réel des données à travers chaque étape' : 'Actual data path through each processing stage'}</p></div><span className="flow-node-count">{steps.length}/{PIPELINE_NODES.length}</span></div>
           {hasRecordMetrics && <div className="flow-record-summary">
-            <div><small>{words.recordsRead}</small><b>{run.totalRecords}</b></div>
-            <div className="valid"><small>{words.validRecords}</small><b>{run.validRecords ?? 0}</b></div>
-            <div className="rejected"><small>{words.rejectedRecords}</small><b>{run.rejectedRecords ?? 0}</b></div>
+            <div><small>{words.recordsRead}</small><b>{totalCount}</b></div>
+            <div className="valid"><small>{words.validRecords}</small><b>{validCount}</b><em>{words.validPercent}: {formatPercent(validPercent)}</em></div>
+            <div className="rejected"><small>{words.rejectedRecords}</small><b>{rejectedCount}</b><em>{words.rejectedPercent}: {formatPercent(rejectedPercent)}</em></div>
+            <div className="flow-record-bar" role="img" aria-label={`${formatPercent(validPercent)} valid, ${formatPercent(rejectedPercent)} rejected`}><span className="good-fill" style={{ width: `${validPercent}%` }}/><span className="bad-fill" style={{ width: `${rejectedPercent}%` }}/></div>
           </div>}
           <button className={`flow-source-node ${run.status === 'Failed' ? 'has-error' : ''}`} onClick={() => setSelectedNodeId('extract-cash')}>
             <span className="flow-node-icon"><FileText size={18}/></span><span><b>{run.sourceFile || (language === 'es' ? 'Archivo CSV' : language === 'fr' ? 'Fichier CSV' : 'CSV file')}</b><small>{language === 'es' ? 'Entrada de datos' : language === 'fr' ? 'Entrée des données' : 'Data input'}</small></span>
