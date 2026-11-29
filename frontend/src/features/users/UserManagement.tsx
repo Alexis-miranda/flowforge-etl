@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { RefreshCw, ShieldCheck, UserPlus, UserRound, UserX } from 'lucide-react';
 import type { Language } from '../../app/AppProvider';
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
+
 type ManagedUser = {
   username: string;
   role: 'ADMIN' | 'VIEWER';
@@ -93,7 +95,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('http://127.0.0.1:8080/api/users', {
+      const response = await fetch('${API_BASE}/api/users', {
         headers: { Authorization: authorization }, cache: 'no-store',
       });
       if (!response.ok) throw new Error(await responseError(response, t.genericError));
@@ -114,7 +116,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     if (password.length < 12) { setError(t.minPassword); return; }
     setBusy(true);
     try {
-      const response = await fetch('http://127.0.0.1:8080/api/users', {
+      const response = await fetch(' ${API_BASE}/api/users', {
         method: 'POST',
         headers: { Authorization: authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username.trim(), password, role }),
@@ -138,7 +140,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     if (user.username === currentUsername && user.enabled) { setError(t.self); return; }
     setBusy(true);
     try {
-      const response = await fetch(`http://127.0.0.1:8080/api/users/${encodeURIComponent(user.username)}/enabled`, {
+      const response = await fetch(`${API_BASE}/api/users/${encodeURIComponent(user.username)}/enabled`, {
         method: 'PATCH',
         headers: { Authorization: authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: !user.enabled }),
@@ -183,7 +185,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
               <td><span className={`role-pill role-${user.role.toLowerCase()}`}>{user.role}</span></td>
               <td><span className={`user-state ${user.enabled ? 'enabled' : 'disabled'}`}>{user.enabled ? t.active : t.disabled}</span></td>
               <td>{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</td>
-              <td><button className="user-toggle" disabled={busy || (user.username === currentUsername && user.enabled)} onClick={() => void toggleUser(user)} title={user.username === currentUsername && user.enabled ? t.self : undefined}>{user.enabled ? <UserX size={13}/> : <UserRound size={13}/ >}{user.enabled ? t.disable : t.enable}</button></td>
+              <td><button className="user-toggle" disabled={busy || (user.username === currentUsername && user.enabled)} onClick={() => void toggleUser(user)} title={user.username === currentUsername && user.enabled ? t.self : undefined}>{user.enabled ? <UserX size={13}/> : <UserRound size={13}/>}{user.enabled ? t.disable : t.enable}</button></td>
             </tr>)}</tbody></table></div>}
       </section>
     </div>
