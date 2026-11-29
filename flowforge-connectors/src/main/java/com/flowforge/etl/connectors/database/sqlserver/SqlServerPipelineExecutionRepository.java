@@ -515,7 +515,8 @@ public final class SqlServerPipelineExecutionRepository
     public List<PersistedStepExecution> findStepExecutions(String executionId) {
         requireText(executionId, "Execution ID");
         String sql = """
-                SELECT StepId, Status, StartedAt, FinishedAt, FailureClassification
+                SELECT StepId, Status, StartedAt, FinishedAt, FailureClassification,
+                       ErrorMessage, SkipReason
                 FROM dbo.ETLStepExecution
                 WHERE ExecutionId = ?
                 ORDER BY COALESCE(StartedAt, FinishedAt), StepId
