@@ -14,6 +14,7 @@ type PersistedStep = {
   finishedAt?: string | number | null;
   failureClassification?: string | null;
   errorMessage?: string | null;
+  skipReason?: string | null;
 };
 
 type RejectedCashRow = {
@@ -43,6 +44,7 @@ const copy = {
     file: 'SOURCE FILE', failedAt: 'FAILED STEP', requested: 'REQUESTED', started: 'STARTED', finished: 'FINISHED',
     reason: 'WHAT WENT WRONG?', flow: 'Pipeline flow', loading: 'Loading execution steps…', loadError: 'Could not load execution steps.',
     noSteps: 'No step information is available yet.', unavailable: 'Not available', technical: 'Technical message (original)',
+    skipReason: 'WHY WAS THIS SKIPPED?', skippedFallback: 'This stage was not executed because an earlier stage did not complete.', rejectedNodeDescription: 'Rejected rows and their validation reasons are retained in CashRejected.',
     selectedNode: 'Selected node', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
     succeeded: 'Completed', partialSuccess: 'Partial success', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
     recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records',
@@ -57,6 +59,7 @@ const copy = {
     file: 'ARCHIVO DE ORIGEN', failedAt: 'PASO FALLIDO', requested: 'SOLICITADA', started: 'INICIO', finished: 'FINALIZACIÓN',
     reason: '¿QUÉ HA FALLADO?', flow: 'Flujo del pipeline', loading: 'Cargando pasos de ejecución…', loadError: 'No se pudieron cargar los pasos.',
     noSteps: 'Todavía no hay información de pasos.', unavailable: 'No disponible', technical: 'Mensaje técnico (original)',
+    skipReason: '¿POR QUÉ SE OMITIÓ?', skippedFallback: 'Esta etapa no se ejecutó porque una etapa anterior no pudo completarse.', rejectedNodeDescription: 'Las filas rechazadas y sus motivos de validación se conservan en CashRejected.',
     selectedNode: 'Nodo seleccionado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
     succeeded: 'Completado', partialSuccess: 'Éxito parcial', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
     recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados',
@@ -71,6 +74,7 @@ const copy = {
     file: 'FICHIER SOURCE', failedAt: 'ÉTAPE EN ÉCHEC', requested: 'DEMANDÉE', started: 'DÉBUT', finished: 'FIN',
     reason: 'QUE S’EST-IL PASSÉ ?', flow: 'Flux du pipeline', loading: 'Chargement des étapes…', loadError: 'Impossible de charger les étapes.',
     noSteps: 'Aucune information sur les étapes pour le moment.', unavailable: 'Indisponible', technical: 'Message technique (original)',
+    skipReason: 'POURQUOI CETTE ÉTAPE A-T-ELLE ÉTÉ IGNORÉE ?', skippedFallback: 'Cette étape n’a pas été exécutée car une étape précédente n’a pas abouti.', rejectedNodeDescription: 'Les lignes rejetées et leurs motifs de validation sont conservés dans CashRejected.',
     selectedNode: 'Nœud sélectionné', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
     succeeded: 'Terminé', partialSuccess: 'Succès partiel', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
     recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés',
@@ -189,6 +193,12 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const selected = nodeStates.find(item => item.node.id === selectedNodeId) ?? nodeStates[0];
   const rawError = selected?.persisted?.errorMessage || run.errorMessage || '';
   const translatedError = rawError ? translateError(rawError, language) : '';
+  const skippedReason = selected?.persisted?.skipReason || '';
+  const translatedSkipReason = skippedReason ? translateError(skippedReason, language) : words.skippedFallback;
+  const validCount = run.validRecords ?? 0;
+  const rejectedCount = run.rejectedRecords ?? 0;
+  const hasRecordMetrics = run.totalRecords !== undefined
+    && ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status);
 
   const dateLabel = (value: string | null) => value || words.unavailable;
 
@@ -207,7 +217,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
       <div className="execution-flow-content">
         <section className="flow-canvas">
           <div className="flow-section-title"><div><h3>{words.flow}</h3><p>{language === 'es' ? 'Recorrido real de los datos por cada etapa' : language === 'fr' ? 'Parcours réel des données à travers chaque étape' : 'Actual data path through each processing stage'}</p></div><span className="flow-node-count">{steps.length}/{PIPELINE_NODES.length}</span></div>
-          {run.totalRecords !== undefined && run.totalRecords > 0 && <div className="flow-record-summary">
+          {hasRecordMetrics && <div className="flow-record-summary">
             <div><small>{words.recordsRead}</small><b>{run.totalRecords}</b></div>
             <div className="valid"><small>{words.validRecords}</small><b>{run.validRecords ?? 0}</b></div>
             <div className="rejected"><small>{words.rejectedRecords}</small><b>{run.rejectedRecords ?? 0}</b></div>
@@ -234,11 +244,14 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                 </span>
                 <span className="flow-node-status"><Icon size={15}/>{statusLabel(item.status, language)}</span>
               </button>
-              {item.node.id === 'validate-cash' && run.totalRecords !== undefined && run.totalRecords > 0 && <div className="flow-branch-grid">
-                <div className="flow-branch-card valid"><b>{words.validBranch}</b><strong>{run.validRecords ?? 0}</strong><small>{words.validRoute}</small></div>
+              {item.node.id === 'validate-cash' && hasRecordMetrics && rejectedCount > 0 && <div className={`flow-branch-grid ${validCount > 0 ? 'has-valid-route' : 'rejected-only'}`}>
+                {validCount > 0 && <div className="flow-branch-card valid">
+                  <b>{words.validBranch}</b><strong>{validCount}</strong><small>{words.validRoute}</small>
+                </div>}
                 <div className="flow-branch-card rejected">
-                  <b>{words.rejectedBranch}</b><strong>{run.rejectedRecords ?? 0}</strong><small>{words.rejectedRoute}</small>
-                  {(run.rejectedRecords ?? 0) > 0 && <details className="flow-rejected-details">
+                  <div className="flow-rejected-node"><AlertCircle size={19}/><span><b>CashRejected</b><small>{words.rejectedNodeDescription}</small></span></div>
+                  <b>{words.rejectedBranch}</b><strong>{rejectedCount}</strong><small>{words.rejectedRoute}</small>
+                  <details className="flow-rejected-details">
                     <summary>{words.reviewRejectedRows}</summary>
                     {rejectedRowsState === 'loading' && <small>{words.loading}</small>}
                     {rejectedRowsState === 'error' && <small>{words.loadError}</small>}
@@ -250,7 +263,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                       <strong>{translateError(record.rejectionReason, language)}</strong>
                       {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
                     </div>)}
-                  </details>}
+                  </details>
                 </div>
               </div>}
             </div>;
@@ -270,6 +283,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
           {stepsState === 'error' && <p className="flow-inspector-note error">{words.loadError}</p>}
           {stepsState === 'loaded' && steps.length === 0 && <p className="flow-inspector-note">{words.noSteps}</p>}
           {selected.status === 'FAILED' && <div className="flow-error-card"><b>{words.reason}</b><p>{translatedError || words.stepFailure}</p>{rawError && <details><summary>{words.technical}</summary><code>{rawError}</code></details>}</div>}
+          {selected.status === 'SKIPPED' && <div className="flow-skip-card"><b>{words.skipReason}</b><p>{translatedSkipReason}</p></div>}
           {run.failedStepId && <div className="flow-failure-marker"><AlertCircle size={15}/><span>{words.failedAt}: <b>{run.failedStepId}</b></span></div>}
         </aside>
       </div>
