@@ -36,6 +36,10 @@ If `FLOWFORGE_RABBITMQ_DEAD_LETTER_EXCHANGE` is configured, use the same value i
 | `GET /api/executions?limit=25` | List recent executions. Limit defaults to 25 and must be between 1 and 100. |
 | `GET /api/executions/{executionId}` | Read request-delivery and execution status. |
 | `GET /api/executions/{executionId}/steps` | Read persisted step states; returns an empty list before execution starts. |
+| `GET /api/auth/me` | Return the authenticated username and roles. |
+| `GET /api/users` | List users (ADMIN only). |
+| `POST /api/users` | Create an ADMIN or VIEWER account (ADMIN only). |
+| `PATCH /api/users/{username}/enabled` | Enable or disable an account (ADMIN only). |
 
 ## Example request
 
