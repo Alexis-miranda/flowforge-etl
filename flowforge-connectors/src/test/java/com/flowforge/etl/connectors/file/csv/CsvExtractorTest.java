@@ -267,6 +267,65 @@ class CsvExtractorTest {
         );
     }
     @Test
+    void shouldRejectCsvWithHeaderButNoDataRecords() throws Exception {
+        Path csvFile = tempDir.resolve("header-only.csv");
+        Files.writeString(
+                csvFile,
+                "accountCode,adjustmentId,currency,amount\\n"
+        );
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertEquals(
+                "CSV file contains a header but no data records",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void shouldRejectCsvWithoutExpectedHeader() throws Exception {
+        Path csvFile = tempDir.resolve("data-without-header.csv");
+        Files.writeString(
+                csvFile,
+                "ACC-1,ADJ-1,USD,100\\n"
+        );
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertTrue(exception.getMessage().contains("Missing required CSV headers"));
+    }
+
+    @Test
     void shouldSupportExtractStepType() {
         CsvExtractor extractor = new CsvExtractor();
 
