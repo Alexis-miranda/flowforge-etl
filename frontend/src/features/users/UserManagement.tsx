@@ -95,7 +95,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('${API_BASE}/api/users', {
+      const response = await fetch(`${API_BASE}/api/users`, {
         headers: { Authorization: authorization }, cache: 'no-store',
       });
       if (!response.ok) throw new Error(await responseError(response, t.genericError));
