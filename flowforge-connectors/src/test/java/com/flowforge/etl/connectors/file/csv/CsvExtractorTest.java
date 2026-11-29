@@ -267,6 +267,31 @@ class CsvExtractorTest {
         );
     }
     @Test
+    void shouldRejectEmptyCsvWithoutHeader() throws Exception {
+        Path csvFile = tempDir.resolve("empty.csv");
+        Files.writeString(csvFile, "");
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertEquals("CSV file is missing a header row", exception.getMessage());
+    }
+
+    @Test
     void shouldRejectCsvWithHeaderButNoDataRecords() throws Exception {
         Path csvFile = tempDir.resolve("header-only.csv");
         Files.writeString(
