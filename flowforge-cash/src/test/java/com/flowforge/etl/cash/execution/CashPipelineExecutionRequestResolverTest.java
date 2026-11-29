@@ -70,7 +70,7 @@ class CashPipelineExecutionRequestResolverTest {
     @Test
     void shouldPassRegisteredSourceCsvSettingsToExtractor() throws Exception {
         Path input = Files.writeString(tempDir.resolve("cash-no-header.csv"),
-                "ACC-1;ADJ-1;CHF;10.00\\n");
+                "ACC-1;ADJ-1;CHF;10.00\n");
         var resolved = new CashPipelineExecutionRequestResolver(executor).resolve(
                 request("cash", Map.of(
                         "input", input.toString(),
