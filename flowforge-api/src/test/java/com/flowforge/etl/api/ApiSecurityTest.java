@@ -22,7 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "flowforge.api.upload-dir=target/test-uploads",
         "flowforge.api.output-dir=target/test-output",
-        "flowforge.api.back-office-code=TEST"
+        "flowforge.api.back-office-code=TEST",
+        "flowforge.api.messaging.enabled=false"
 })
 class ApiSecurityTest {
 
