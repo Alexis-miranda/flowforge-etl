@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, FileCheck2, RefreshCw, Send, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileCheck2, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import type { Language } from '../../app/AppProvider';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
@@ -33,7 +33,7 @@ const copy = {
     hash: 'SHA-256 DEL PAYLOAD', reason: 'Motivo de rechazo', accepted: 'Aceptado',
     rejected: 'Rechazado', error: 'No se pudo completar la operación.',
     success: 'Recepción registrada correctamente.', adminOnly: 'Solo ADMIN puede enviar archivos al receptor.',
-    count: 'registros', valid: 'válidos', invalid: 'rechazados',
+    count: 'registros', valid: 'válidos', invalid: 'rechazados', search: 'Buscar archivo o Back Office', all: 'Todos los estados', detail: 'Ver detalle', hideDetail: 'Ocultar detalle', download: 'Descargar CSV', downloading: 'Descargando…', downloadError: 'No se pudo descargar el CSV.',
   },
   en: {
     eyebrow: 'FINANCIAL DELIVERY', title: 'FRONT receipts',
@@ -47,7 +47,7 @@ const copy = {
     hash: 'PAYLOAD SHA-256', reason: 'Rejection reason', accepted: 'Accepted',
     rejected: 'Rejected', error: 'The operation could not be completed.',
     success: 'Receipt registered successfully.', adminOnly: 'Only ADMIN users can submit files to the receiver.',
-    count: 'records', valid: 'accepted', invalid: 'rejected',
+    count: 'records', valid: 'accepted', invalid: 'rejected', search: 'Search file or Back Office', all: 'All statuses', detail: 'View details', hideDetail: 'Hide details', download: 'Download CSV', downloading: 'Downloading…', downloadError: 'Could not download the CSV.',
   },
   fr: {
     eyebrow: 'LIVRAISON FINANCIÈRE', title: 'Réceptions FRONT',
@@ -61,7 +61,7 @@ const copy = {
     hash: 'SHA-256 DU PAYLOAD', reason: 'Motif du rejet', accepted: 'Accepté',
     rejected: 'Rejeté', error: 'Impossible de terminer l’opération.',
     success: 'Réception enregistrée.', adminOnly: 'Seuls les ADMIN peuvent envoyer des fichiers au récepteur.',
-    count: 'enregistrements', valid: 'acceptés', invalid: 'rejetés',
+    count: 'enregistrements', valid: 'acceptés', invalid: 'rejetés', search: 'Rechercher fichier ou Back Office', all: 'Tous les états', detail: 'Voir le détail', hideDetail: 'Masquer le détail', download: 'Télécharger CSV', downloading: 'Téléchargement…', downloadError: 'Impossible de télécharger le CSV.',
   },
 } as const;
 
@@ -87,6 +87,10 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
   const [sourceFile, setSourceFile] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [expandedReceipt, setExpandedReceipt] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const loadReceipts = useCallback(async () => {
     setLoading(true);
@@ -133,6 +137,39 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
     }
   };
 
+
+  const filteredReceipts = receipts.filter(receipt => {
+    const matchesStatus = statusFilter === 'ALL' || receipt.status === statusFilter;
+    const haystack = [receipt.sourceFile, receipt.outputFileName, receipt.backOfficeCode,
+      receipt.acknowledgementId].join(' ').toLowerCase();
+    return matchesStatus && haystack.includes(search.trim().toLowerCase());
+  });
+
+  const downloadCsv = async (receipt: Receipt) => {
+    setError('');
+    setDownloadingId(receipt.acknowledgementId);
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/front/receipts/${encodeURIComponent(receipt.acknowledgementId)}/file`,
+        { headers: { Authorization: authorization }, cache: 'no-store' },
+      );
+      if (!response.ok) throw new Error(await responseError(response, t.downloadError));
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = receipt.outputFileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : t.downloadError);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return <section className="users-page front-page">
     <div className="welcome">
       <div><div className="eyebrow">{t.eyebrow}</div><h1>{t.title}</h1><p>{t.intro}</p></div>
@@ -157,9 +194,15 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
 
     <section className="panel front-receipts-panel">
       <div className="panel-head"><div><h2><FileCheck2 size={16}/>{t.history}</h2><p>{receipts.length} · FRONT</p></div></div>
-      {loading ? <div className="empty">{t.loading}</div> : receipts.length === 0 ? <div className="empty">{t.empty}</div> :
+      <div className="front-filter-toolbar">
+        <label className="front-search"><Search size={14}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={t.search}/></label>
+        <select className="pipeline-select front-status-filter" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label={t.all}>
+          <option value="ALL">{t.all}</option><option value="ACCEPTED">{t.accepted}</option><option value="REJECTED">{t.rejected}</option>
+        </select>
+      </div>
+      {loading ? <div className="empty">{t.loading}</div> : receipts.length === 0 ? <div className="empty">{t.empty}</div> : filteredReceipts.length === 0 ? <div className="empty">{t.empty}</div> :
         <div className="front-receipts-list">
-          {receipts.map(receipt => <article className="front-receipt" key={receipt.acknowledgementId}>
+          {filteredReceipts.map(receipt => <article className="front-receipt" key={receipt.acknowledgementId}>
             <div className="front-receipt-top">
               <div className="front-receipt-file"><FileCheck2 size={16}/><div><strong>{receipt.outputFileName}</strong><small>{receipt.sourceFile} · {receipt.backOfficeCode}</small></div></div>
               <span className={`front-status ${receipt.status === 'ACCEPTED' ? 'accepted' : 'rejected'}`}>
@@ -177,7 +220,23 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
               <div><small>{t.ack}</small><code>{receipt.acknowledgementId}</code></div>
               <div><small>{t.hash}</small><code>{receipt.payloadSha256}</code></div>
             </div>
-            {receipt.rejectionReason && <div className="front-rejection-reason"><b>{t.reason}</b>{receipt.rejectionReason}</div>}
+            <div className="front-receipt-actions">
+              <button className="secondary" type="button" onClick={() => setExpandedReceipt(current => current === receipt.acknowledgementId ? null : receipt.acknowledgementId)}>
+                <Eye size={13}/>{expandedReceipt === receipt.acknowledgementId ? t.hideDetail : t.detail}
+              </button>
+              <button className="secondary" type="button" onClick={() => void downloadCsv(receipt)} disabled={downloadingId === receipt.acknowledgementId}>
+                <Download size={13}/>{downloadingId === receipt.acknowledgementId ? t.downloading : t.download}
+              </button>
+            </div>
+            {expandedReceipt === receipt.acknowledgementId && <div className="front-detail-panel">
+              <div><small>{t.sourceFile}</small><code>{receipt.sourceFile}</code></div>
+              <div><small>{t.file}</small><code>{receipt.outputFileName}</code></div>
+              <div><small>{t.backOffice}</small><code>{receipt.backOfficeCode}</code></div>
+              <div><small>{t.received}</small><code>{dateLabel(receipt.receivedAt, language)}</code></div>
+              <div><small>{t.ack}</small><code>{receipt.acknowledgementId}</code></div>
+              <div><small>{t.hash}</small><code>{receipt.payloadSha256}</code></div>
+              {receipt.rejectionReason && <div className="front-rejection-reason"><b>{t.reason}</b>{receipt.rejectionReason}</div>}
+            </div>}
           </article>)}
         </div>}
     </section>
