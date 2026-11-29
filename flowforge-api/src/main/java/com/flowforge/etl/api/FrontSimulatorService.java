@@ -148,7 +148,14 @@ public class FrontSimulatorService {
         if (files.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "FRONT CSV artifact not found");
         }
-        return files.get(0);
+        DownloadedArtifact artifact = files.get(0);
+        String actualHash = sha256(artifact.content());
+        if (!MessageDigest.isEqual(artifact.sha256().getBytes(StandardCharsets.US_ASCII),
+                actualHash.getBytes(StandardCharsets.US_ASCII))) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Published FRONT CSV checksum does not match");
+        }
+        return artifact;
     }
 
     public record DownloadedArtifact(String fileName, byte[] content, String sha256) { }
