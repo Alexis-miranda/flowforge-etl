@@ -35,13 +35,13 @@ class ApiSecurityTest {
     @MockitoBean
     private ExecutionRequestService requestService;
 
-    @MockBean
+    @MockitoBean
     private ExecutionQueryService queryService;
 
-    @MockBean
+    @MockitoBean
     private PipelineExecutionRequestOutbox requestOutbox;
 
-    @MockBean
+    @MockitoBean
     private PipelineExecutionRepository executionRepository;
 
     @Test
