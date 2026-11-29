@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Database, Moon, Plus, ShieldCheck, Sun, Workflow } from 'lucide-react';
+import { Database, Moon, Plus, ReceiptText, ShieldCheck, Sun, Workflow } from 'lucide-react';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
 import type { ExecutionFilter, Run, RunStatus } from '../features/executions/types';
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
@@ -8,6 +8,7 @@ import { useApp } from '../app/AppProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { UserManagement } from '../features/users/UserManagement';
 import { SourceManagement } from '../features/sources/SourceManagement';
+import { FrontReceipts } from '../features/front/FrontReceipts';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
@@ -40,7 +41,7 @@ export default function Dashboard() {
   const [modal, setModal] = useState(false);
   const [selected, setSelected] = useState<Run | null>(null);
   const [notice, setNotice] = useState('');
-  const [activeSection, setActiveSection] = useState<'executions' | 'users' | 'sources'>('executions');
+  const [activeSection, setActiveSection] = useState<'executions' | 'users' | 'sources' | 'front'>('executions');
 
   const filtered = useMemo(() => runs.filter(run =>
     (filter === 'All runs' || run.status === filter) &&
@@ -128,7 +129,8 @@ export default function Dashboard() {
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flowforge</span><small>ETL</small></div>
       <nav className="admin-nav" aria-label="Navegación principal">
         <button className={activeSection === 'executions' ? 'active' : ''} onClick={() => setActiveSection('executions')}><Workflow size={15}/>Ejecuciones</button>
-        {isAdmin && <button className={activeSection === 'sources' ? 'active' : ''} onClick={() => setActiveSection('sources')}><Database size={15}/>Fuentes</button>}
+        {isAdmin && <button className={activeSection === 'sources' ? 'active' : ''} onClick={() => setActiveSection('sources')}><Database size={15}/>{language === 'es' ? 'Fuentes' : language === 'fr' ? 'Sources' : 'Sources'}</button>}
+        <button className={activeSection === 'front' ? 'active' : ''} onClick={() => setActiveSection('front')}><ReceiptText size={15}/>{language === 'es' ? 'Recepciones FRONT' : language === 'fr' ? 'Réceptions FRONT' : 'FRONT receipts'}</button>
         {isAdmin && <button className={activeSection === 'users' ? 'active' : ''} onClick={() => setActiveSection('users')}><ShieldCheck size={15}/>Usuarios</button>}
       </nav>
       <div className="sidebar-bottom">
@@ -137,7 +139,7 @@ export default function Dashboard() {
     </aside>
     <main className="main">
       <header className="topbar">
-        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : activeSection === 'sources' ? 'Fuentes' : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
+        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : activeSection === 'sources' ? (language === 'es' ? 'Fuentes' : language === 'fr' ? 'Sources' : 'Sources') : activeSection === 'front' ? (language === 'es' ? 'Recepciones FRONT' : language === 'fr' ? 'Réceptions FRONT' : 'FRONT receipts') : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
         <div className="top-actions">
           <label className="language-control"><span className="sr-only">{t('language')}</span>
             <select value={language} onChange={event => setLanguage(event.target.value as 'en' | 'es' | 'fr')} aria-label={t('language')}>
@@ -161,6 +163,8 @@ export default function Dashboard() {
                   .then(payload => setSources(payload.filter(source => source.enabled)))
                   .catch(() => setSources([]));
               }}/>
+          : activeSection === 'front'
+            ? <FrontReceipts authorization={authorization ?? ''} language={language} canReceive={isAdmin}/>
           : <>
         <div className="welcome">
           <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
