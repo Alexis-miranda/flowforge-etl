@@ -30,7 +30,7 @@ public class FrontSimulatorController {
     }
 
     @GetMapping("/receipts/{acknowledgementId}/file")
-    public ResponseEntity<byte[]> download(@PathVariable String acknowledgementId) {
+    public ResponseEntity<byte[]> download(@PathVariable("acknowledgementId") String acknowledgementId) {
         FrontSimulatorService.DownloadedArtifact artifact = simulator.download(acknowledgementId);
         String safeFileName = artifact.fileName().replaceAll("[\\r\\n\\\"]", "_");
         return ResponseEntity.ok()
