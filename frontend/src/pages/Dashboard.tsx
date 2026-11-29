@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Moon, Plus, Sun, Workflow } from 'lucide-react';
+import { Moon, Plus, ShieldCheck, Sun, Workflow } from 'lucide-react';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
 import type { ExecutionFilter, Run, RunStatus } from '../features/executions/types';
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
 import { NewExecutionModal, type NewExecutionInput } from '../features/executions/NewExecutionModal';
 import { useApp } from '../app/AppProvider';
+import { useAuth } from '../auth/AuthProvider';
+import { UserManagement } from '../features/users/UserManagement';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
@@ -27,6 +29,8 @@ function toRunStatus(status: string, startedAt?: string | null): RunStatus {
 
 export default function Dashboard() {
   const { t, language, setLanguage, theme, setTheme } = useApp();
+  const { authorization, username, roles, logout } = useAuth();
+  const isAdmin = roles.includes('ADMIN');
   const [runs, setRuns] = useState<Run[]>([]);
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'error'>('loading');
   const [filter, setFilter] = useState<ExecutionFilter>('All runs');
@@ -34,6 +38,7 @@ export default function Dashboard() {
   const [modal, setModal] = useState(false);
   const [selected, setSelected] = useState<Run | null>(null);
   const [notice, setNotice] = useState('');
+  const [activeSection, setActiveSection] = useState<'executions' | 'users'>('executions');
 
   const filtered = useMemo(() => runs.filter(run =>
     (filter === 'All runs' || run.status === filter) &&
@@ -48,8 +53,11 @@ export default function Dashboard() {
   }), [runs]);
 
   const refreshExecutions = async () => {
+    if (!authorization) return;
     try {
-      const response = await fetch(`${API_BASE}/api/executions?limit=50`);
+      const response = await fetch(`${API_BASE}/api/executions?limit=50`, {
+        headers: { Authorization: authorization }, cache: 'no-store'
+      });
       if (!response.ok) throw new Error(`API responded ${response.status}`);
       const payload = await response.json() as Array<{
         executionId: string; pipelineId: string; status: string;
@@ -81,15 +89,16 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (!authorization) return;
     void refreshExecutions();
     const timer = window.setInterval(() => void refreshExecutions(), 5000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [authorization]);
 
   const launch = async ({ file }: NewExecutionInput) => {
     const response = await fetch(`${API_BASE}/api/uploads`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name) },
+      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name), Authorization: authorization ?? '' }, 
       body: file
     });
     const payload = await response.json();
@@ -108,28 +117,37 @@ export default function Dashboard() {
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flowforge</span><small>ETL</small></div>
+      <nav className="admin-nav" aria-label="Navegación principal">
+        <button className={activeSection === 'executions' ? 'active' : ''} onClick={() => setActiveSection('executions')}><Workflow size={15}/>Ejecuciones</button>
+        {isAdmin && <button className={activeSection === 'users' ? 'active' : ''} onClick={() => setActiveSection('users')}><ShieldCheck size={15}/>Usuarios</button>}
+      </nav>
       <div className="sidebar-bottom">
         <div className="connection"><span className="online-dot"/><div><b>FlowForge API</b><small>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando…' : language === 'fr' ? 'Connexion…' : 'Connecting…') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</small></div></div>
       </div>
     </aside>
     <main className="main">
       <header className="topbar">
-        <div className="crumb">FlowForge ETL <span>/</span> <b>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
+        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
         <div className="top-actions">
           <label className="language-control"><span className="sr-only">{t('language')}</span>
             <select value={language} onChange={event => setLanguage(event.target.value as 'en' | 'es' | 'fr')} aria-label={t('language')}>
               <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
             </select>
           </label>
+          <span className="auth-user">{username}</span>
+          <button className="text-btn" onClick={logout}>Salir</button>
           <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeDark') : t('themeLight')}>
             {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
           </button>
         </div>
       </header>
       <div className="page">
+        {activeSection === 'users' && isAdmin
+          ? <UserManagement authorization={authorization ?? ''} currentUsername={username ?? ''} language={language}/>
+          : <>
         <div className="welcome">
           <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
-          <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>
+          {isAdmin && <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>}
         </div>
         <section className="execution-overview" aria-label={language === 'es' ? 'Resumen de archivos' : language === 'fr' ? 'Résumé des fichiers' : 'File outcome summary'}>
           <div className="execution-overview-card"><small>{language === 'es' ? 'Archivos procesados' : language === 'fr' ? 'Fichiers traités' : 'Files processed'}</small><b>{fileTotals.processed}</b></div>
@@ -143,6 +161,7 @@ export default function Dashboard() {
         </div>
         <ExecutionsTable runs={filtered} filter={filter} query={query} selectedRunId={selected?.id ?? null} onFilterChange={setFilter} onQueryChange={setQuery} onSelectRun={setSelected}/>
         <footer>FlowForge ETL <span>•</span>{language === 'es' ? 'Actualización automática cada 5 segundos' : language === 'fr' ? 'Actualisation automatique toutes les 5 secondes' : 'Auto-refresh every 5 seconds'}</footer>
+      </>}
       </div>
     </main>
     {selected && <ExecutionDetails run={selected} onClose={() => setSelected(null)}/>}
