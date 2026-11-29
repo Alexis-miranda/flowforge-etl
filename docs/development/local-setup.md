@@ -21,6 +21,15 @@ For the asynchronous worker and API, also configure:
 
 - `FLOWFORGE_RABBITMQ_URI`
 
+For the API's first startup, set an initial administrator account in your local shell environment or untracked `.env` file (never commit it):
+
+- `FLOWFORGE_ADMIN_USERNAME`
+- `FLOWFORGE_ADMIN_PASSWORD` (at least 12 characters)
+
+The API creates its `flowforge_app_user` table if it does not exist and bootstraps this ADMIN only when no ADMIN account exists. There is no built-in/default password. After startup, an ADMIN can create VIEWER accounts through `POST /api/users`.
+
+The API now uses Spring Boot and Spring Security HTTP Basic. The dashboard displays a login screen; credentials are held in memory and must be entered again after a browser refresh. ADMIN can upload and enqueue CSV jobs; VIEWER is read-only.
+
 The API and worker must use the same RabbitMQ queue configuration. The default queue is `flowforge.pipeline.requests`.
 
 ## SQL Server
