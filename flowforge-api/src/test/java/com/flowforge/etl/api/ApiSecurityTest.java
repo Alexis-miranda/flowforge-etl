@@ -1,0 +1,80 @@
+package com.flowforge.etl.api;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ExecutionController.class)
+@Import(SecurityConfiguration.class)
+@TestPropertySource(properties = {
+        "flowforge.api.upload-dir=target/test-uploads",
+        "flowforge.api.output-dir=target/test-output",
+        "flowforge.api.back-office-code=TEST"
+})
+class ApiSecurityTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockBean
+    private ExecutionRequestService requestService;
+
+    @MockBean
+    private ExecutionQueryService queryService;
+
+    @Test
+    void shouldRequireAuthenticationForExecutionHistory() throws Exception {
+        mvc.perform(get("/api/executions"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "viewer", roles = "VIEWER")
+    void viewerCanReadExecutionHistory() throws Exception {
+        when(queryService.findRecent(25)).thenReturn(List.of());
+
+        mvc.perform(get("/api/executions"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "viewer", roles = "VIEWER")
+    void viewerCannotSubmitAnExecution() throws Exception {
+        mvc.perform(post("/api/executions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pipelineType\":\"cash\",\"parameters\":{}}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "viewer", roles = "VIEWER")
+    void viewerCannotUploadCsvFiles() throws Exception {
+        mvc.perform(post("/api/uploads")
+                        .header("X-File-Name", "input.csv")
+                        .contentType("text/csv")
+                        .content("accountCode,currency,amount"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void adminCanReadExecutionHistory() throws Exception {
+        when(queryService.findRecent(25)).thenReturn(List.of());
+
+        mvc.perform(get("/api/executions"))
+                .andExpect(status().isOk());
+    }
+}
