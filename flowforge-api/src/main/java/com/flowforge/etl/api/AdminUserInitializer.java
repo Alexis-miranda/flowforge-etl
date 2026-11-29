@@ -37,7 +37,7 @@ public class AdminUserInitializer implements ApplicationRunner {
         jdbc.update("""
                 INSERT INTO flowforge_app_user (username, password_hash, role, enabled)
                 VALUES (?, ?, 'ADMIN', TRUE)
-                ON CONFLICT (username) DO NOTHING
+                ON CONFLICT (username) DO UPDATE SET\n                    password_hash = EXCLUDED.password_hash, role = 'ADMIN', enabled = TRUE
                 """, username.trim(), passwordEncoder.encode(password));
     }
 }
