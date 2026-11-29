@@ -1,50 +1,108 @@
 # FlowForge ETL
 
-A modular ETL application built with **Java 21**. FlowForge processes CSV data through ordered pipeline steps; its first workflow, Cash ETL, validates records, persists accepted/rejected data in SQL Server, and publishes a FRONT CSV artifact.
+**FlowForge ETL** is a modular ETL application built with Java 21. Its first end-to-end business workflow is **Cash ETL**: ingest a CSV file, validate and classify rows, persist accepted/rejected records, generate a FRONT output file, and track execution state.
+
+This repository currently represents a **first functional Cash MVP / vertical slice**. It is an active development project, not a production-certified platform.
 
 <p align="center">
   <img src="docs/images/flowforge-etl.svg" alt="FlowForge ETL" width="440" />
 </p>
 
-
 <p align="center">
   <img src="https://img.shields.io/badge/Java-21-orange?logo=openjdk&logoColor=white" alt="Java 21" />
-  <img src="https://img.shields.io/badge/Maven-Multi--Module-C71A36?logo=apachemaven&logoColor=white" alt="Maven" />
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4.2.0" />
+  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
+  <img src="https://img.shields.io/badge/RabbitMQ-4.x-FF6600?logo=rabbitmq&logoColor=white" alt="RabbitMQ" />
   <img src="https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white" alt="React 18" />
-  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript" alt="TypeScript" />
 </p>
 
-## What it does
+## What works today
 
-- Runs configurable, ordered ETL pipeline steps.
-- Validates Cash CSV records and separates accepted and rejected rows.
-- Persists execution history and business data in SQL Server.
-- Publishes local output artifacts and supports recovery of pending deliveries.
-- Uses RabbitMQ and an SQL Server outbox for asynchronous execution requests.
-- Exposes a REST API for submitting requests and querying execution history.
+- Modular Java 21 / Maven backend with a reusable pipeline engine.
+- Cash CSV extraction and validation, including accepted and rejected records.
+- Cash persistence, load-control/duplicate-load protection, and execution/step history.
+- FRONT CSV generation and local-filesystem output delivery with delivery metadata and recovery support.
+- Asynchronous execution requests through a PostgreSQL outbox and RabbitMQ.
+- A long-running Cash worker with execution leases, bounded retry handling, and dead-letter queue routing.
+- Spring Boot REST API with Spring Security HTTP Basic authentication.
+- ADMIN and VIEWER roles, PostgreSQL-backed users, BCrypt password hashes, and an ADMIN user-management API.
+- React + TypeScript dashboard with login/logout, execution views, CSV upload, and an ADMIN-only user-management screen.
 
-## Architecture
+## First Cash workflow
 
-The Maven project is split into five modules:
+The current Cash pipeline covers these stages:
+
+1. **Extract** — read the configured CSV fields: `accountCode`, `adjustmentId`, `currency`, and `amount`.
+2. **Validate** — classify accepted and rejected rows and retain rejection reasons. Amounts must be numeric and non-negative.
+3. **Prepare** — build the configured FRONT CSV output.
+4. **Persist** — save staging, rejected rows, master/audit records, load-control state, and pending output-delivery metadata.
+5. **Publish** — write the output artifact to the local filesystem and record delivery metadata, including its hash and path.
+
+The pipeline has been exercised locally with mixed-validity, all-validity-boundary, empty/header-only, and malformed-header CSV scenarios. See [test evidence and coverage](docs/testing.md) for the distinction between local manual scenarios, automated tests, and CI evidence.
+
+## Architecture and technology
+
+| Area | Current implementation |
+| --- | --- |
+| Runtime | Java 21 |
+| Build | Maven multi-module |
+| API | Spring Boot 4.2.0, Spring MVC, Spring Security |
+| Frontend | React 18, TypeScript 5, Vite |
+| Primary development database | PostgreSQL 17 |
+| Alternative Cash database adapter | SQL Server |
+| Messaging | RabbitMQ |
+| CSV | Apache Commons CSV |
+| SFTP connector | Reusable connector exists; Cash output is not wired to SFTP |
+
+Maven modules:
 
 | Module | Responsibility |
 | --- | --- |
-| `flowforge-core` | Generic pipeline engine and domain model. |
-| `flowforge-connectors` | CSV, SQL Server, and SFTP connectors. |
-| `flowforge-cash` | Cash workflow, persistence, output delivery, and worker. |
-| `flowforge-messaging` | RabbitMQ messaging, request handling, and outbox abstractions. |
-| `flowforge-api` | HTTP API. |
+| `flowforge-core` | Pipeline model, execution engine, step execution and repository contracts. |
+| `flowforge-connectors` | CSV, database and SFTP adapters. |
+| `flowforge-cash` | Cash-specific pipeline, persistence, CLI, worker and output recovery. |
+| `flowforge-messaging` | Request contracts, serialization, RabbitMQ consumer/publisher, retry and outbox abstractions. |
+| `flowforge-api` | Authenticated REST API, request submission, upload and query endpoints. |
+| `frontend` | React dashboard and user administration interface. |
 
-See [the architecture guide](docs/architecture.md) for the execution flow and module details.
+See [architecture](docs/architecture.md) and [PostgreSQL setup](docs/postgresql/README.md).
+
+## Security model
+
+- API authentication uses HTTP Basic; passwords are stored as BCrypt hashes.
+- Users have one of two roles: `ADMIN` or `VIEWER`.
+- `ADMIN` can read executions, upload CSVs, submit executions and administer users.
+- `VIEWER` can read execution history, statuses, steps, Cash records and rejected records.
+- The first ADMIN is bootstrapped from `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD` when no ADMIN exists. There is no default password; the configured password must be at least 12 characters.
+- The API binds to `127.0.0.1:8080` by default. The dashboard keeps its Basic authorization header in memory and requires a new login after refresh.
+
+**Security boundary:** this is a local-development security baseline, not a production identity solution. Keep the API on loopback. Do not expose HTTP Basic over an untrusted network. Public deployment requires HTTPS, a reviewed authentication/session strategy, rate limiting, deployment-grade secrets, and operational controls. The API/worker upload path is filesystem-based and must be shared between processes.
 
 ## Quick start
 
-**Requirements:** JDK 21 and Maven. SQL Server and RabbitMQ are needed for the full asynchronous workflow. Node.js 20+ and npm are needed for the dashboard.
+Requirements: JDK 21, Maven, PostgreSQL 17, RabbitMQ, Node.js 20+ and npm.
 
-Run backend verification:
+Apply PostgreSQL schema to a dedicated development database by following [PostgreSQL setup](docs/postgresql/README.md). Configure the environment variables described in [local development setup](docs/development/local-setup.md).
+
+Build and test backend:
 
 ```bash
 mvn --batch-mode clean verify
+```
+
+Run the API (after loading environment variables):
+
+```bash
+mvn -pl flowforge-api -am -DskipTests package
+java -jar flowforge-api/target/flowforge-api-0.1.0-SNAPSHOT.jar
+```
+
+Run the Cash worker in another terminal:
+
+```bash
+mvn -pl flowforge-cash org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+  -Dexec.mainClass=com.flowforge.etl.cash.worker.CashPipelineWorker
 ```
 
 Run the dashboard:
@@ -55,31 +113,38 @@ npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm.ps1` is blocked by execution policy, use `npm.cmd install` and `npm.cmd run dev -- --host 127.0.0.1`.
+Open the Vite URL (normally `http://localhost:5173`) and sign in with an enabled account.
 
-For database configuration, schema setup, CLI, worker, and API startup instructions, see the [local development guide](docs/development/local-setup.md).
+## API overview
 
-## Dashboard status
+- `GET /api/auth/me` — current authenticated identity and roles.
+- `GET /api/executions` and `GET /api/executions/{id}` — execution history and status.
+- `GET /api/executions/{id}/steps` — step history.
+- `GET /api/executions/{id}/cash-records` and `/rejected-records` — Cash result details.
+- `POST /api/uploads` — authenticated ADMIN CSV upload and enqueue.
+- `POST /api/executions` — authenticated ADMIN execution request.
+- `/api/users` — ADMIN-only user administration.
 
-The dashboard now reads recent execution records from the REST API and can upload a CSV to enqueue a Cash execution. The upload flow is intended for local development: API and worker must share the uploaded file path. Metrics and historical charts are not part of this first live-data slice.
+See the complete [REST API reference](docs/api-reference.md).
 
-## API
+## Current limitations
 
-The development API supports CSV uploads for Cash executions, querying recent executions, execution status, and step history. See the [API reference](docs/api-reference.md).
+- Cash output delivery targets the local filesystem; SFTP publication is not integrated into the Cash pipeline.
+- API upload writes to the API host filesystem and passes a path to the worker. Separate hosts need a shared mounted volume or a proper object-storage/file-transfer design.
+- The outbox dispatcher is a single-process polling loop; multi-instance atomic claiming is not implemented.
+- Dead-letter inspection/replay and terminal consumer outcome tracking need operational tooling.
+- Dashboard and API are a local-development integration, not a deployed production service.
+- Production observability, health/readiness, metrics, alerting, backup/restore, retention and deployment automation remain incomplete.
 
-**Security boundary:** the API now uses Spring Security HTTP Basic authentication with `ADMIN` and `VIEWER` roles and binds to loopback by default. `ADMIN` can submit executions and upload CSV files; `VIEWER` can read execution history and details only. Initial admin credentials must be supplied through environment variables. HTTP Basic is suitable for this loopback-only personal setup; do not expose the API beyond the local machine without HTTPS, rate limiting, and a production authentication review. The CSV upload endpoint stores files on the API host; uploaded-file retention remains an operational responsibility.
-
-## Project status
-
-**Status:** Demo candidate · active development
-
-Cash output currently targets the local filesystem. SFTP publication is not integrated into the Cash workflow. This project is not production-ready; review the [roadmap and release boundaries](docs/roadmap.md) before planning a public demo or real-data deployment.
+See the [roadmap and release boundaries](docs/roadmap.md).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Architecture diagram source](docs/diagrams/flowforge-runtime.mmd)
 - [Local development setup](docs/development/local-setup.md)
 - [REST API reference](docs/api-reference.md)
-- [Cash SQL schema setup](docs/cash/sql/README.md)
+- [PostgreSQL schema and setup](docs/postgresql/README.md)
+- [Legacy SQL Server Cash schema setup](docs/cash/sql/README.md)
+- [Testing strategy and evidence](docs/testing.md)
 - [Roadmap and release boundaries](docs/roadmap.md)
-
