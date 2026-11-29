@@ -24,7 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (user: string, password: string) => {
-    const header = `Basic ${btoa(`${user}:${password}`)}`;
+    const bytes = new TextEncoder().encode(`${user}:${password}`);
+    const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
+    const header = `Basic ${btoa(binary)}`;
     const response = await fetch(`${API_BASE}/api/auth/me`, {
       headers: { Authorization: header },
       cache: 'no-store',
