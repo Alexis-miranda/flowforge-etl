@@ -8,7 +8,19 @@ public record PersistedStepExecution(
         PersistedStepExecutionStatus status,
         Instant startedAt,
         Instant finishedAt,
-        FailureClassification failureClassification) {
+        FailureClassification failureClassification,
+        String errorMessage,
+        String skipReason) {
+
+    /** Keeps source compatibility for callers that only need step status and timing. */
+    public PersistedStepExecution(
+            String stepId,
+            PersistedStepExecutionStatus status,
+            Instant startedAt,
+            Instant finishedAt,
+            FailureClassification failureClassification) {
+        this(stepId, status, startedAt, finishedAt, failureClassification, null, null);
+    }
 
     public PersistedStepExecution {
         if (stepId == null || stepId.isBlank()) {
