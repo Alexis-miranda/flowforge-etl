@@ -2,6 +2,7 @@ package com.flowforge.etl.api;
 
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.RejectedCashRecord;
+import com.flowforge.etl.core.execution.PersistedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -71,6 +72,15 @@ public final class ExecutionQueryService {
                 executions.findStepExecutions(executionId.toString())));
     }
 
+    public Optional<ExecutionCashRecords> findCashRecords(UUID executionId) {
+        return findStatus(executionId).map(status -> new ExecutionCashRecords(
+                status.executionId(),
+                status.sourceFile(),
+                status.sourceFile() == null
+                        ? List.of()
+                        : executions.findCashRecords(status.sourceFile())));
+    }
+
     public Optional<ExecutionRejectedRecords> findRejectedRecords(UUID executionId) {
         return findStatus(executionId).map(status -> new ExecutionRejectedRecords(
                 status.executionId(),
@@ -128,6 +138,15 @@ public final class ExecutionQueryService {
             int totalRecords,
             int validRecords,
             int rejectedRecords) { }
+
+    public record ExecutionCashRecords(
+            String executionId,
+            String sourceFile,
+            List<PersistedCashRecord> records) {
+        public ExecutionCashRecords {
+            records = List.copyOf(records);
+        }
+    }
 
     public record ExecutionRejectedRecords(
             String executionId,
