@@ -27,6 +27,7 @@ public class ExecutionController {
 
     private final ExecutionRequestService requestService;
     private final ExecutionQueryService queryService;
+    private final SourceRegistryService sourceRegistryService;
     private final Path uploadDirectory;
     private final Path outputDirectory;
     private final String backOfficeCode;
@@ -34,11 +35,13 @@ public class ExecutionController {
     public ExecutionController(
             ExecutionRequestService requestService,
             ExecutionQueryService queryService,
+            SourceRegistryService sourceRegistryService,
             @Value("${flowforge.api.upload-dir}") String uploadDirectory,
             @Value("${flowforge.api.output-dir}") String outputDirectory,
             @Value("${flowforge.api.back-office-code}") String backOfficeCode) {
         this.requestService = requestService;
         this.queryService = queryService;
+        this.sourceRegistryService = sourceRegistryService;
         this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
         this.outputDirectory = Path.of(outputDirectory).toAbsolutePath().normalize();
         this.backOfficeCode = backOfficeCode;
@@ -77,6 +80,7 @@ public class ExecutionController {
     @PostMapping(value = "/uploads", consumes = MediaType.ALL_VALUE)
     public ResponseEntity<SubmissionResponse> upload(
             @RequestHeader("X-File-Name") String rawName,
+            @RequestHeader(name = "X-Source-Code", required = false) String requestedSourceCode,
             HttpServletRequest request) throws IOException {
         String fileName = URLDecoder.decode(rawName, StandardCharsets.UTF_8);
         if (fileName.isBlank() || !fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".csv")
@@ -84,6 +88,15 @@ public class ExecutionController {
                 || fileName.equals(".") || fileName.equals("..")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Only CSV files with a valid filename are accepted");
+        }
+
+        SourceRegistryService.SourceConfiguration source = requestedSourceCode == null
+                || requestedSourceCode.isBlank()
+                ? null : sourceRegistryService.requireEnabledCashSource(requestedSourceCode);
+        if (source != null && !fileName.toLowerCase(java.util.Locale.ROOT)
+                .endsWith(source.fileExtension().toLowerCase(java.util.Locale.ROOT))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Filename extension does not match the selected source");
         }
 
         byte[] body = request.getInputStream().readNBytes(MAX_UPLOAD_BYTES + 1);
@@ -104,11 +117,16 @@ public class ExecutionController {
 
         Files.write(storedFile, body);
         try {
+            String resolvedBackOfficeCode = source == null
+                    ? backOfficeCode : source.sourceCode();
             PipelineExecutionRequest accepted = requestService.submit("cash", Map.of(
                     "input", storedFile.toString(),
-                    "backOfficeCode", backOfficeCode,
+                    "backOfficeCode", resolvedBackOfficeCode,
                     "outputDirectory", outputDirectory.toString(),
-                    "sourceFile", fileName));
+                    "sourceFile", fileName,
+                    "delimiter", source == null ? "," : source.delimiter(),
+                    "hasHeader", Boolean.toString(source == null || source.hasHeader()),
+                    "sourceCode", source == null ? "LEGACY" : source.sourceCode()));
             return ResponseEntity.accepted()
                     .header(HttpHeaders.LOCATION, "/api/executions/" + accepted.executionId())
                     .body(new SubmissionResponse(accepted.executionId().toString(), "QUEUED",
