@@ -128,6 +128,56 @@ class PipelineExecutorTest {
     }
 
     @Test
+    void shouldPersistAllRejectedCashRowsBeforeFailingAndSkipPublishing() {
+        List<String> executedSteps = new ArrayList<>();
+        StepExecutor validator = new StepExecutor() {
+            @Override
+            public StepType supportedType() {
+                return StepType.TRANSFORM;
+            }
+
+            @Override
+            public String connectorKey() {
+                return "cash-validator";
+            }
+
+            @Override
+            public void execute(PipelineStep step, PipelineExecutionContext context) {
+                executedSteps.add(step.id());
+                context.put("cash.totalRecords", 2);
+                context.put("cash.validRecords", 0);
+                context.put("cash.rejectedRecords", 2);
+                context.put("cash.processingStatus", "FAILED");
+                context.put("cash.validationErrorMessage", "2 invalid record(s)");
+            }
+        };
+        StepExecutor prepare = createExecutorWithConnector(
+                StepType.LOAD, "cash-front-csv-prepare", executedSteps);
+        StepExecutor persist = createExecutorWithConnector(
+                StepType.LOAD, "database", executedSteps);
+        StepExecutor publish = createExecutorWithConnector(
+                StepType.LOAD, "cash-output-publisher", executedSteps);
+        PipelineExecutor executor = new PipelineExecutor(
+                List.of(validator, prepare, persist, publish));
+
+        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
+                createStep("validate-cash", StepType.TRANSFORM, 1),
+                createStep("prepare-front-cash", StepType.LOAD, 2),
+                createStep("persist-cash", StepType.LOAD, 3),
+                createStep("publish-front-cash", StepType.LOAD, 4))));
+
+        assertEquals(PipelineStatus.FAILED, result.status());
+        assertEquals("validate-cash", result.failedStepId());
+        assertEquals(2, result.totalRecords());
+        assertEquals(0, result.validRecords());
+        assertEquals(2, result.rejectedRecords());
+        assertEquals(List.of(
+                "validate-cash", "prepare-front-cash", "persist-cash"), executedSteps);
+        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(2).status());
+        assertEquals(StepExecutionStatus.SKIPPED, result.stepHistory().get(3).status());
+    }
+
+    @Test
     void shouldPreserveSuppliedExecutionIdInResult() {
         PipelineExecutor executor = new PipelineExecutor(List.of());
         PipelineDefinition pipeline = createPipeline(List.of());
