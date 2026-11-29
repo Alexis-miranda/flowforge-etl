@@ -122,7 +122,11 @@ public class PipelineExecutor {
                         "cash.validationErrorMessage", String.class);
                 String message = validationError == null
                         ? "Cash validation failed" : validationError;
-                history.recordSkippedAfterFailure(steps, index, step);
+                PipelineStep validationStep = steps.stream()
+                        .filter(candidate -> "validate-cash".equals(candidate.id()))
+                        .findFirst()
+                        .orElse(step);
+                history.recordSkippedAfterFailure(steps, index, validationStep);
                 List<StepExecutionRecord> records = history.records();
                 for (int skippedIndex = index + 1;
                      skippedIndex < records.size(); skippedIndex++) {
