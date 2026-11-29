@@ -118,3 +118,13 @@ curl -u "$FLOWFORGE_ADMIN_USERNAME:$FLOWFORGE_ADMIN_PASSWORD" \
 - Uploaded files are retained; define cleanup/retention before handling sensitive or production data.
 - Use a shared filesystem or replace path-based upload handoff with object storage for distributed deployment.
 - This API is not production-hardened.
+
+
+### FRONT receipt operations
+
+- `GET /api/front/receipts?limit=25`: list recent simulated FRONT acknowledgements.
+- `GET /api/front/receipts/{acknowledgementId}`: retrieve one acknowledgement in detail.
+- `GET /api/front/receipts/{acknowledgementId}/file`: download the exact published CSV bytes associated with the acknowledgement. The response includes an `X-Content-SHA256` header.
+- `POST /api/front/receipts`: submit a previously published output to the simulated receiver (ADMIN only).
+
+Receipt listing, detail, and downloads are available to ADMIN and VIEWER. Submission is restricted to ADMIN.
