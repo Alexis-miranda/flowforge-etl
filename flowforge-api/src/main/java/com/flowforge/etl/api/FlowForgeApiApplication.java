@@ -13,7 +13,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.DependsOn;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -82,7 +81,7 @@ public class FlowForgeApiApplication {
             Channel channel,
             PipelineExecutionRequestJsonCodec codec,
             @Value("${flowforge.rabbitmq.queue}") String queue,
-            @Value("${flowforge.api.publish-confirm-timeout-millis}") long timeout) {
+            @Value("${flowforge.api.publish-confirm-timeout-millis}") long timeout) throws java.io.IOException {
         return new RabbitMqPipelineExecutionRequestPublisher(channel, codec, "", queue, timeout);
     }
 
