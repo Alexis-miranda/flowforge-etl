@@ -102,6 +102,57 @@ public class FrontSimulatorService {
                 validation.rejected(), validation.reason(), Instant.now());
     }
 
+
+    public Receipt findReceipt(String acknowledgementId) {
+        UUID id;
+        try {
+            id = UUID.fromString(acknowledgementId);
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid acknowledgementId");
+        }
+        List<Receipt> matches = jdbc.query("""
+                SELECT acknowledgement_id, sourcefile, backofficecode, outputfilename,
+                       payloadsha256, receiverstatus, recordcount, acceptedcount,
+                       rejectedcount, rejectionreason, receivedat
+                FROM public.frontsimulatorreceipt
+                WHERE acknowledgement_id = ?
+                """, (rs, row) -> new Receipt(
+                rs.getObject("acknowledgement_id", UUID.class).toString(),
+                rs.getString("sourcefile"), rs.getString("backofficecode"),
+                rs.getString("outputfilename"), rs.getString("payloadsha256"),
+                rs.getString("receiverstatus"), rs.getInt("recordcount"),
+                rs.getInt("acceptedcount"), rs.getInt("rejectedcount"),
+                rs.getString("rejectionreason"), rs.getTimestamp("receivedat").toInstant()), id);
+        if (matches.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "FRONT receipt not found");
+        }
+        return matches.get(0);
+    }
+
+    public DownloadedArtifact download(String acknowledgementId) {
+        UUID id;
+        try {
+            id = UUID.fromString(acknowledgementId);
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid acknowledgementId");
+        }
+        List<DownloadedArtifact> files = jdbc.query("""
+                SELECT d.outputfilename, d.csvpayload, d.payloadsha256
+                FROM public.frontsimulatorreceipt r
+                JOIN public.cashoutputdelivery d
+                  ON d.sourcefile = r.sourcefile AND d.payloadsha256 = r.payloadsha256
+                WHERE r.acknowledgement_id = ?
+                """, (rs, row) -> new DownloadedArtifact(
+                rs.getString("outputfilename"), rs.getBytes("csvpayload"),
+                rs.getString("payloadsha256")), id);
+        if (files.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "FRONT CSV artifact not found");
+        }
+        return files.get(0);
+    }
+
+    public record DownloadedArtifact(String fileName, byte[] content, String sha256) { }
+
     public List<Receipt> recent(int limit) {
         if (limit < 1 || limit > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 100");
