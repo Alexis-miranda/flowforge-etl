@@ -1,43 +1,106 @@
-# FlowForge architecture
+# FlowForge ETL architecture
 
-## Overview
+## Scope and maturity
 
-FlowForge ETL is a modular Java application that processes CSV data through ordered pipeline steps. The first business workflow is Cash ETL: it reads incoming records, validates them, persists accepted and rejected records in SQL Server, and publishes a FRONT CSV artifact to the local filesystem.
+FlowForge is a modular ETL application. The first implemented business vertical slice is Cash ETL. The current local-development runtime combines a React dashboard, Spring Boot REST API, PostgreSQL, RabbitMQ and a separately running Cash worker.
+
+The default development persistence provider is PostgreSQL. A SQL Server adapter remains available for the Cash pipeline, but the authenticated Spring Boot API configuration and user store currently use PostgreSQL.
+
+## Runtime components
+
+| Component | Responsibility |
+| --- | --- |
+| React + TypeScript dashboard | Login, execution views, CSV upload, and ADMIN user management. |
+| Spring Boot API | Authenticates requests, enforces roles, accepts uploads/submissions, persists requests, exposes execution queries. |
+| PostgreSQL | User accounts, execution history, step history, request outbox, leases, Cash staging/rejected/master/load-control/output-delivery data. |
+| RabbitMQ | Durable request queue, retry queue and dead-letter queue. |
+| Cash worker | Consumes queued requests, acquires a lease, runs the Cash pipeline and records results. |
+| Local filesystem | Uploaded source CSVs and generated FRONT output artifacts. |
+
+## End-to-end request flow
+
+1. An ADMIN signs in to the dashboard using HTTP Basic credentials.
+2. The dashboard uploads a CSV to `POST /api/uploads` or submits a request to `POST /api/executions`.
+3. The API validates the request. For uploads, it writes the CSV to `FLOWFORGE_UPLOAD_DIR` and submits the resulting path.
+4. The API stores the execution request and an outbox message in PostgreSQL.
+5. The outbox dispatcher polls pending messages and publishes them to RabbitMQ.
+6. The Cash worker consumes the message, acquires/renews an execution lease and invokes the Cash pipeline.
+7. The pipeline extracts and validates rows, persists accepted/rejected/audit data, and prepares output delivery.
+8. The delivery process writes the FRONT CSV artifact to the configured local output directory and records delivery metadata.
+9. The dashboard reads execution state, step history and Cash result details from the API.
+
+The API does not execute ETL steps in the HTTP request thread. RabbitMQ decouples request acceptance from worker execution.
+
+## Cash pipeline stages
+
+1. **Extract:** parse CSV input and required fields `accountCode`, `adjustmentId`, `currency`, `amount`.
+2. **Validate:** classify valid and invalid rows, retaining rejection reasons. Amount must be numeric and zero or positive.
+3. **Prepare:** map accepted rows into the configured FRONT CSV format.
+4. **Persist:** store accepted staging data, rejected data, original-row/master audit information, load-control state and a pending output-delivery record.
+5. **Publish:** write the prepared output to the local filesystem and record output path, SHA-256 and execution reference.
+
+The recovery CLI retries pending local output deliveries using persisted delivery state rather than reloading the input CSV. Load-control protects against reprocessing a source identifier that has already been registered.
 
 ## Maven modules
 
 | Module | Responsibility |
 | --- | --- |
-| `flowforge-core` | Pipeline domain model, execution engine, step-executor registry, execution context, execution history, and repository abstractions. |
-| `flowforge-connectors` | CSV, SQL Server, and SFTP infrastructure connectors. |
-| `flowforge-cash` | Cash workflow composition, validation, SQL persistence, local output delivery, recovery CLI, request resolver, and worker. |
-| `flowforge-messaging` | Execution request contract, JSON serialization, RabbitMQ adapters, lease-protected request handler, and outbox abstractions. |
-| `flowforge-api` | HTTP endpoints for submitting requests and querying execution history. |
+| `flowforge-core` | Generic pipeline domain model, ordered execution engine, step-executor registry, execution context, step/execution result model and repository abstractions. |
+| `flowforge-connectors` | CSV, PostgreSQL, SQL Server and SFTP infrastructure adapters. |
+| `flowforge-cash` | Cash pipeline composition, validation, persistence, CLI, output recovery and RabbitMQ worker. |
+| `flowforge-messaging` | Execution request contract, JSON serialization, RabbitMQ publishing/consuming, retry policy, outbox dispatch and lease-protected request handling. |
+| `flowforge-api` | Spring Boot MVC endpoints, HTTP Basic security, role authorization, user administration, upload and execution query/submission. |
+| `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
 
-The core module is independent of the Cash workflow. The Cash module composes the generic engine with business-specific steps and connectors.
+The core engine is not coupled to the Cash business workflow. The Cash module composes generic pipeline primitives with Cash-specific steps and adapters.
 
-## Cash workflow
+## Persistence model
 
-1. **Extract** — reads CSV columns `accountCode`, `adjustmentId`, `currency`, and `amount`.
-2. **Validate** — separates accepted and rejected records and records rejection reasons. Amounts must be numeric and zero or positive.
-3. **Prepare** — prepares the FRONT CSV using the configured back-office code, output columns, and output directory.
-4. **Persist** — stores accepted/rejected records, original-row audit data, load-control information, and a pending output delivery in SQL Server.
-5. **Publish** — writes an immutable FRONT CSV artifact and records its path, SHA-256, and execution ID.
+The PostgreSQL baseline scripts are:
 
-The recovery CLI retries pending local output deliveries without reloading the source data. The SQL delivery record is authoritative.
+- `docs/postgresql/001-request-outbox.sql`: execution audit, step audit, request payload, outbox and execution lease.
+- `docs/postgresql/002-cash-schema.sql`: Cash staging, rejected records, master/audit, load control and output delivery.
+- `flowforge-api/src/main/resources/schema.sql`: application user table.
 
-**Delivery boundary:** Cash currently publishes to the local filesystem. A reusable SFTP reader/writer exists in the connectors module, including SSH host-key verification, but SFTP publication is not integrated into the Cash workflow.
+The lease table is intentionally independent from the execution audit row: a worker can acquire a lease before creating the RUNNING execution snapshot. The lease fencing token is monotonic and retained across release/reacquisition.
 
-## Asynchronous execution
+SQL Server DDL is retained under `docs/cash/sql` and `docs/sql` for the alternative Cash adapter. Do not assume the PostgreSQL and SQL Server scripts are interchangeable or that they migrate data between providers.
 
-1. The API validates a request and stores it with a pending outbox message in SQL Server.
-2. The outbox dispatcher publishes pending messages to RabbitMQ and records successful dispatch.
-3. The Cash worker consumes requests, acquires an execution lease, and invokes the pipeline.
-4. The worker records execution and step state in SQL Server. Retry and dead-letter handling are bounded.
+## Messaging and reliability
 
-This is an initial implementation. Multi-instance outbox claiming, complete operational DLQ tooling, and production deployment concerns remain open.
+- API request acceptance uses a transactional outbox so request state and the pending message are persisted together.
+- The dispatcher publishes pending messages to RabbitMQ using publisher confirms.
+- The worker uses a durable queue, configurable prefetch, execution leases and lease renewal.
+- Retry handling is bounded by configured retry count and fixed delay; failed requests can be routed to a dead-letter queue.
+- Output delivery metadata supports retrying pending local filesystem publication without re-running extraction and validation.
+
+Current reliability boundaries: the API outbox dispatcher is a single-process polling loop without multi-instance atomic claiming; dead-letter inspection/replay and complete terminal consumer outcome tracking need operational tooling. These are known gaps, not completed production features.
+
+## Security architecture
+
+- Spring Security protects API routes using stateless HTTP Basic authentication.
+- Password hashes use BCrypt (work factor 12).
+- Roles: `ADMIN` and `VIEWER`.
+- ADMIN can read, upload, submit and manage users.
+- VIEWER is read-only for execution and Cash query endpoints.
+- User records are stored in PostgreSQL. The initial ADMIN is created from environment variables only if no ADMIN exists.
+- The API binds to loopback by default; CORS allows local Vite development origins.
+
+This is a local-development baseline. HTTP Basic must not be exposed over plain HTTP to untrusted networks. Production requires HTTPS, secrets management, rate limiting, stronger identity/session design and operational hardening.
 
 ## Technology
 
-- **Backend:** Java 21, Maven, SQL Server, RabbitMQ, JUnit 5, Mockito, Apache Commons CSV, Apache MINA SSHD.
-- **Frontend:** React 18, TypeScript, Vite, lucide-react.
+- Java 21, Maven, Spring Boot 4.2.0, Spring MVC and Spring Security.
+- PostgreSQL 17 as the default local development database; SQL Server adapter retained for Cash.
+- RabbitMQ for asynchronous requests.
+- Apache Commons CSV for CSV parsing.
+- React 18, TypeScript 5 and Vite for the dashboard.
+- JUnit 5 and Mockito for automated tests.
+
+## Architecture decisions and known boundaries
+
+- HTTP request acceptance and ETL execution are separate processes.
+- PostgreSQL is the current default provider; SQL Server support remains an alternative adapter.
+- Cash output delivery is local-filesystem based. A reusable SFTP connector exists, but Cash does not currently publish through SFTP.
+- API upload and worker processing rely on a shared filesystem path.
+- The current application is a first Cash MVP, not a multi-tenant or production-ready ETL platform.
