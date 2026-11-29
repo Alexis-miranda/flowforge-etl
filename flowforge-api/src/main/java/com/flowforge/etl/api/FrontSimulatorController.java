@@ -1,7 +1,7 @@
 package com.flowforge.etl.api;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,11 +32,10 @@ public class FrontSimulatorController {
     @GetMapping("/receipts/{acknowledgementId}/file")
     public ResponseEntity<byte[]> download(@PathVariable String acknowledgementId) {
         FrontSimulatorService.DownloadedArtifact artifact = simulator.download(acknowledgementId);
-        String safeFileName = artifact.fileName().replaceAll("[\\\\r\\\\n\\\\\"]", "_");
+        String safeFileName = artifact.fileName().replaceAll("[\\r\\n\\\"]", "_");
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/csv"))
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\\\"" + safeFileName + "\\\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFileName + "\"")
                 .header("X-Content-SHA256", artifact.sha256())
                 .body(artifact.content());
     }
