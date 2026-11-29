@@ -40,6 +40,8 @@ All routes below require HTTP Basic authentication unless explicitly stated. COR
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
+| `GET /api/front/receipts?limit=25` | ADMIN, VIEWER | List synthetic FRONT receiver acknowledgements. |
+| `POST /api/front/receipts` | ADMIN | Submit a published Cash output artifact to the simulated FRONT receiver; idempotent per source file and SHA-256. |
 | `GET /api/auth/me` | Authenticated | Return current username and roles. |
 | `GET /api/executions?limit=25` | ADMIN, VIEWER | List recent executions. Limit defaults to 25 and must be 1–100. |
 | `GET /api/executions/{id}` | ADMIN, VIEWER | Read request/execution status. |
