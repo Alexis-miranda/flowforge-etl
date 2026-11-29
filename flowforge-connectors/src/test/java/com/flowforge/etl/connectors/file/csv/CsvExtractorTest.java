@@ -517,7 +517,7 @@ class CsvExtractorTest {
     @Test
     void shouldExtractHeaderlessCashCsvUsingConfiguredColumnOrder() throws Exception {
         Path csvFile = tempDir.resolve("cash-without-header.csv");
-        Files.writeString(csvFile, "ACC-1;ADJ-1;CHF;12.50\\n");
+        Files.writeString(csvFile, "ACC-1;ADJ-1;CHF;12.50\n");
 
         PipelineStep step = new PipelineStep(
                 "extract-cash",
