@@ -6,6 +6,8 @@ FlowForge is a modular ETL application. The first implemented business vertical 
 
 The default development persistence provider is PostgreSQL. A SQL Server adapter remains available for the Cash pipeline, but the authenticated Spring Boot API configuration and user store currently use PostgreSQL.
 
+**Related references:** [runtime architecture diagram](diagrams/flowforge-runtime.mmd) · [testing strategy and evidence](testing.md)
+
 ## Runtime components
 
 | Component | Responsibility |
