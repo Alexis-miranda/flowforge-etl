@@ -201,7 +201,7 @@ export function SourceManagement({ authorization, language, onChanged }: Props) 
               <td><span className="managed-user-name"><Database size={14}/><span>{source.displayName}<small>{source.sourceCode} · {source.countryCode}</small></span></span></td>
               <td><span className="role-pill">CSV {source.delimiter === '\t' ? 'TAB' : source.delimiter}</span><small className="source-header-state">{source.hasHeader ? 'HEADER' : 'NO HEADER'}</small></td>
               <td><span className={`user-state ${source.enabled ? 'enabled' : 'disabled'}`}>{source.enabled ? t.enabled : t.disabled}</span></td>
-              <td><button className="user-toggle" disabled={busy} onClick={() => void toggleSource(source)}>{source.enabled ? <ToggleLeft size={14}/> : <ToggleRight size={14}/ >}{source.enabled ? t.disable : t.enable}</button></td>
+              <td><button className="user-toggle" disabled={busy} onClick={() => void toggleSource(source)}>{source.enabled ? <ToggleLeft size={14}/> : <ToggleRight size={14}/>}{source.enabled ? t.disable : t.enable}</button></td>
             </tr>)}</tbody></table></div>}
       </section>
     </div>
