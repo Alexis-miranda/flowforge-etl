@@ -16,7 +16,7 @@ psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 
 Apply the simulated FRONT receiver schema after the Cash schema:
 
 ```bash
-psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/003-front-simulator.sql
+psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/004-front-simulator.sql
 ```
 
 Configure the process environment (do not commit credentials):
