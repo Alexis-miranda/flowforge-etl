@@ -62,7 +62,10 @@ public class CsvExtractor implements StepExecutor {
         List<String> requiredHeaders =
                 parseRequiredHeaders(requiredHeadersValue);
 
-        String hasHeaderValue = step.configuration().getOrDefault("hasHeader", "true");
+        String hasHeaderValue = step.configuration().get("hasHeader");
+        if (hasHeaderValue == null) {
+            hasHeaderValue = "true";
+        }
         if (!"true".equalsIgnoreCase(hasHeaderValue)
                 && !"false".equalsIgnoreCase(hasHeaderValue)) {
             throw new IllegalArgumentException("hasHeader must be true or false");
