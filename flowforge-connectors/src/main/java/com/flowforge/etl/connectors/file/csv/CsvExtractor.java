@@ -62,8 +62,15 @@ public class CsvExtractor implements StepExecutor {
         List<String> requiredHeaders =
                 parseRequiredHeaders(requiredHeadersValue);
 
+        String hasHeaderValue = step.configuration().getOrDefault("hasHeader", "true");
+        if (!"true".equalsIgnoreCase(hasHeaderValue)
+                && !"false".equalsIgnoreCase(hasHeaderValue)) {
+            throw new IllegalArgumentException("hasHeader must be true or false");
+        }
+        boolean hasHeader = Boolean.parseBoolean(hasHeaderValue);
+
         List<Map<String, String>> records =
-                readCsv(filePath, delimiter, requiredHeaders);
+                readCsv(filePath, delimiter, requiredHeaders, hasHeader);
 
         context.put(outputKey, List.copyOf(records));
     }
@@ -157,13 +164,22 @@ public class CsvExtractor implements StepExecutor {
     private List<Map<String, String>> readCsv(
             String filePath,
             char delimiter,
-            List<String> requiredHeaders
+            List<String> requiredHeaders,
+            boolean hasHeader
     ) {
-        CSVFormat format = CSVFormat.RFC4180.builder()
-                .setDelimiter(delimiter)
-                .setHeader()
-                .setSkipHeaderRecord(true)
-                .get();
+        CSVFormat.Builder formatBuilder = CSVFormat.RFC4180.builder()
+                .setDelimiter(delimiter);
+        if (hasHeader) {
+            formatBuilder.setHeader().setSkipHeaderRecord(true);
+        } else {
+            if (requiredHeaders.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Required headers must be configured when the CSV has no header row");
+            }
+            formatBuilder.setHeader(requiredHeaders.toArray(String[]::new))
+                    .setSkipHeaderRecord(false);
+        }
+        CSVFormat format = formatBuilder.get();
 
         try (
                 BufferedReader reader = Files.newBufferedReader(
