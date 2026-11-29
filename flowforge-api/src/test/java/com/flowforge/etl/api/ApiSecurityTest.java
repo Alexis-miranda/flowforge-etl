@@ -9,6 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import com.flowforge.etl.core.repository.PipelineExecutionRepository;
+import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
 
 import java.util.List;
 
@@ -35,6 +37,12 @@ class ApiSecurityTest {
 
     @MockBean
     private ExecutionQueryService queryService;
+
+    @MockBean
+    private PipelineExecutionRequestOutbox requestOutbox;
+
+    @MockBean
+    private PipelineExecutionRepository executionRepository;
 
     @Test
     void shouldRequireAuthenticationForExecutionHistory() throws Exception {
