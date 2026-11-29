@@ -68,6 +68,25 @@ class CashPipelineExecutionRequestResolverTest {
     }
 
     @Test
+    void shouldPassRegisteredSourceCsvSettingsToExtractor() throws Exception {
+        Path input = Files.writeString(tempDir.resolve("cash-no-header.csv"),
+                "ACC-1;ADJ-1;CHF;10.00\\n");
+        var resolved = new CashPipelineExecutionRequestResolver(executor).resolve(
+                request("cash", Map.of(
+                        "input", input.toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("out").toString(),
+                        "sourceFile", "cash-no-header.csv",
+                        "sourceCode", "BNYM",
+                        "delimiter", ";",
+                        "hasHeader", "false")));
+
+        var extractionConfig = resolved.definition().steps().get(0).configuration();
+        assertEquals(";", extractionConfig.get("delimiter"));
+        assertEquals("false", extractionConfig.get("hasHeader"));
+    }
+
+    @Test
     void shouldRejectUnknownPipelineType() {
         var resolver = new CashPipelineExecutionRequestResolver(executor);
         assertThrows(NonRetryablePipelineExecutionRequestException.class,
