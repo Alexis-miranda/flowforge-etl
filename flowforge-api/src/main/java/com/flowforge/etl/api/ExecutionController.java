@@ -53,7 +53,7 @@ public class ExecutionController {
     }
 
     @GetMapping("/executions")
-    public Object recent(@RequestParam(defaultValue = "25") int limit) {
+    public Object recent(@RequestParam(name = "limit", defaultValue = "25") int limit) {
         if (limit < 1 || limit > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Limit must be between 1 and 100");
@@ -120,28 +120,28 @@ public class ExecutionController {
     }
 
     @GetMapping("/executions/{id}")
-    public Object status(@PathVariable UUID id) {
+    public Object status(@PathVariable("id") UUID id) {
         return queryService.findStatus(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Execution request not found"));
     }
 
     @GetMapping("/executions/{id}/steps")
-    public Object steps(@PathVariable UUID id) {
+    public Object steps(@PathVariable("id") UUID id) {
         return queryService.findSteps(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Execution request not found"));
     }
 
     @GetMapping("/executions/{id}/cash-records")
-    public Object cashRecords(@PathVariable UUID id) {
+    public Object cashRecords(@PathVariable("id") UUID id) {
         return queryService.findCashRecords(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Execution request not found"));
     }
 
     @GetMapping("/executions/{id}/rejected-records")
-    public Object rejectedRecords(@PathVariable UUID id) {
+    public Object rejectedRecords(@PathVariable("id") UUID id) {
         return queryService.findRejectedRecords(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Execution request not found"));
