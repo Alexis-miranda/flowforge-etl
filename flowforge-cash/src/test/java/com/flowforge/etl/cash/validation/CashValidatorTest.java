@@ -76,6 +76,49 @@ class CashValidatorTest {
     }
 
     @Test
+    void shouldMarkAllRejectedRecordsAsFailedAndKeepTheirCounts() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("XYZ"),
+                cashRecordWithCurrency("ABC")
+        ));
+
+        validator.execute(step, context);
+
+        assertTrue(context.get("valid", List.class).isEmpty());
+        assertEquals(2, context.get("rejected", List.class).size());
+        assertEquals(2, context.get("cash.totalRecords", Integer.class));
+        assertEquals(0, context.get("cash.validRecords", Integer.class));
+        assertEquals(2, context.get("cash.rejectedRecords", Integer.class));
+        assertEquals("FAILED", context.get("cash.processingStatus", String.class));
+        assertTrue(context.get("cash.validationErrorMessage", String.class)
+                .contains("2 invalid record(s)"));
+    }
+
+    @Test
+    void shouldMarkEmptyInputAsFailed() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of());
+
+        validator.execute(step, context);
+
+        assertEquals(0, context.get("cash.totalRecords", Integer.class));
+        assertEquals("FAILED", context.get("cash.processingStatus", String.class));
+        assertTrue(context.get("cash.validationErrorMessage", String.class)
+                .contains("no data records"));
+    }
+
+    @Test
     void shouldAcceptConfiguredCurrenciesCaseInsensitively() {
         var step = step(Map.of(
                 "inputKey", "cash",
