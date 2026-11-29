@@ -138,10 +138,33 @@ public record PipelineExecutionResult(
         }
 
         if (failedIndex < 0) {
-            boolean allRowsRejected = "validate-cash".equals(failedStepId)
-                    && stepHistory.stream().allMatch(
-                            record -> record.status() == StepExecutionStatus.SUCCEEDED);
-            if (allRowsRejected) {
+            // When validation rejects every row, persistence must still run so
+            // rejected records are retained. The execution is then failed as a
+            // validation outcome (not as a failed step): completed steps remain
+            // SUCCEEDED and only steps after persistence are SKIPPED.
+            int validationIndex = -1;
+            int firstSkippedIndex = -1;
+            boolean validAllRejectedHistory = "validate-cash".equals(failedStepId);
+            for (int index = 0; index < stepHistory.size(); index++) {
+                StepExecutionRecord record = stepHistory.get(index);
+                if ("validate-cash".equals(record.stepId())) {
+                    validationIndex = index;
+                }
+                if (record.status() == StepExecutionStatus.SKIPPED
+                        && firstSkippedIndex < 0) {
+                    firstSkippedIndex = index;
+                }
+                if (firstSkippedIndex < 0
+                        && record.status() != StepExecutionStatus.SUCCEEDED) {
+                    validAllRejectedHistory = false;
+                }
+                if (firstSkippedIndex >= 0
+                        && record.status() != StepExecutionStatus.SKIPPED) {
+                    validAllRejectedHistory = false;
+                }
+            }
+            validAllRejectedHistory &= validationIndex >= 0;
+            if (validAllRejectedHistory) {
                 return;
             }
             throw new IllegalArgumentException(
