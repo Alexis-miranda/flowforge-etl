@@ -26,7 +26,8 @@ public final class CashPipelineExecutionRequestResolver
 
     private static final String DEFAULT_COLUMNS = "accountCode,currency,amount";
     private static final Set<String> ALLOWED_PARAMETERS =
-            Set.of("input", "backOfficeCode", "outputDirectory", "columns", "sourceFile");
+            Set.of("input", "backOfficeCode", "outputDirectory", "columns", "sourceFile",
+                    "sourceCode", "delimiter", "hasHeader");
 
     private final PipelineExecutor executor;
 
@@ -62,6 +63,9 @@ public final class CashPipelineExecutionRequestResolver
         String columns = request.parameters().getOrDefault("columns", DEFAULT_COLUMNS);
         String sourceFile = request.parameters().getOrDefault(
                 "sourceFile", input.getFileName().toString());
+        String sourceCode = request.parameters().getOrDefault("sourceCode", backOfficeCode);
+        String delimiter = request.parameters().getOrDefault("delimiter", ",");
+        String hasHeaderValue = request.parameters().getOrDefault("hasHeader", "true");
 
         if (!Files.isRegularFile(input) || !Files.isReadable(input)) {
             throw new NonRetryablePipelineExecutionRequestException(
@@ -75,13 +79,27 @@ public final class CashPipelineExecutionRequestResolver
             throw new NonRetryablePipelineExecutionRequestException(
                     "Cash output columns must not be blank");
         }
+        if (!sourceCode.matches("[A-Za-z0-9_-]{2,30}")) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    "sourceCode may contain only 2-30 letters, digits, '_' and '-'.");
+        }
+        if (delimiter == null || delimiter.length() != 1) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    "CSV delimiter must be one character.");
+        }
+        if (!"true".equalsIgnoreCase(hasHeaderValue)
+                && !"false".equalsIgnoreCase(hasHeaderValue)) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    "hasHeader must be true or false.");
+        }
         if (sourceFile == null || sourceFile.isBlank() || sourceFile.length() > 260) {
             throw new NonRetryablePipelineExecutionRequestException(
                     "sourceFile must contain 1 to 260 characters.");
         }
 
         PipelineDefinition definition = CashPipelineDefinitionFactory.create(
-                PIPELINE_ID, input, backOfficeCode, outputDirectory, columns, sourceFile);
+                PIPELINE_ID, input, backOfficeCode, outputDirectory, columns, sourceFile,
+                delimiter, Boolean.parseBoolean(hasHeaderValue));
         return new PipelineExecutionRequestPipeline(definition, executor);
     }
 
