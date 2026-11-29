@@ -25,7 +25,7 @@ public class FrontSimulatorController {
     }
 
     @GetMapping("/receipts/{acknowledgementId}")
-    public FrontSimulatorService.Receipt detail(@PathVariable String acknowledgementId) {
+    public FrontSimulatorService.Receipt detail(@PathVariable("acknowledgementId") String acknowledgementId) {
         return simulator.findReceipt(acknowledgementId);
     }
 
