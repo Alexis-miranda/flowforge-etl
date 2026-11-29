@@ -116,7 +116,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     if (password.length < 12) { setError(t.minPassword); return; }
     setBusy(true);
     try {
-      const response = await fetch(' ${API_BASE}/api/users', {
+      const response = await fetch(`${API_BASE}/api/users`, {
         method: 'POST',
         headers: { Authorization: authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username.trim(), password, role }),
