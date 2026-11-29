@@ -37,6 +37,9 @@ class ApiSecurityTest {
     private JdbcTemplate jdbc;
 
     @MockitoBean
+    private SourceRegistryService sourceRegistryService;
+
+    @MockitoBean
     private ExecutionRequestService requestService;
 
     @MockitoBean
