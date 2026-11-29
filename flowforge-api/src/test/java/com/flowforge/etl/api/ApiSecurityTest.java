@@ -89,7 +89,7 @@ class ApiSecurityTest {
     void viewerCannotCreateUsers() throws Exception {
         mvc.perform(post("/api/users").with(user("viewer").roles("VIEWER"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"newviewer\\",\\"password\\":\\"LongPassword123!\\",\\"role\\":\\"VIEWER\\"}"))
+                        .content("{\"username\":\"newviewer\",\"password\":\"LongPassword123!\",\"role\":\"VIEWER\"}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -103,7 +103,7 @@ class ApiSecurityTest {
     void adminCanCreateAViewerAccount() throws Exception {
         mvc.perform(post("/api/users").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"newviewer\\",\\"password\\":\\"LongPassword123!\\",\\"role\\":\\"VIEWER\\"}"))
+                        .content("{\"username\":\"newviewer\",\"password\":\"LongPassword123!\",\"role\":\"VIEWER\"}"))
                 .andExpect(status().isCreated());
     }
 
