@@ -182,10 +182,12 @@ jobs:
           set -euo pipefail
           psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
           psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.etlexecution'), to_regclass('public.etlstepexecution'), to_regclass('public.etloutboxmessage'), to_regclass('public.etlexecutionlease'), to_regclass('public.cashstaging'), to_regclass('public.cashoutputdelivery');"
+          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/003-front-simulator.sql
+          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.etlexecution'), to_regclass('public.etlstepexecution'), to_regclass('public.etloutboxmessage'), to_regclass('public.etlexecutionlease'), to_regclass('public.cashstaging'), to_regclass('public.cashoutputdelivery'), to_regclass('public.frontsimulatorreceipt');"
           # Reapply to check migration idempotence.
           psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
           psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
+          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/003-front-simulator.sql
 
       - name: Build and run provider-independent tests
         run: mvn --batch-mode --no-transfer-progress clean verify
