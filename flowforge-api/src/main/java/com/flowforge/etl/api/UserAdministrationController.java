@@ -63,7 +63,7 @@ public class UserAdministrationController {
 
     @PatchMapping("/{username}/enabled")
     public Map<String, Object> setEnabled(
-            @PathVariable String username, @RequestBody SetEnabledRequest request) {
+            @PathVariable("username") String username, @RequestBody SetEnabledRequest request) {
         if (request == null || request.enabled() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
         }
