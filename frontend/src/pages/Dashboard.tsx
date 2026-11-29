@@ -40,6 +40,13 @@ export default function Dashboard() {
     [run.id, run.pipeline, run.status].join(' ').toLowerCase().includes(query.toLowerCase())
   ), [runs, filter, query]);
 
+  const fileTotals = useMemo(() => ({
+    processed: runs.filter(run => ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status)).length,
+    succeeded: runs.filter(run => run.status === 'Succeeded').length,
+    partial: runs.filter(run => run.status === 'PartialSuccess').length,
+    failed: runs.filter(run => run.status === 'Failed').length
+  }), [runs]);
+
   const refreshExecutions = async () => {
     try {
       const response = await fetch(`${API_BASE}/api/executions?limit=50`);
@@ -124,6 +131,13 @@ export default function Dashboard() {
           <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
           <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>
         </div>
+        <section className="execution-overview" aria-label={language === 'es' ? 'Resumen de archivos' : language === 'fr' ? 'Résumé des fichiers' : 'File outcome summary'}>
+          <div className="execution-overview-card"><small>{language === 'es' ? 'Archivos procesados' : language === 'fr' ? 'Fichiers traités' : 'Files processed'}</small><b>{fileTotals.processed}</b></div>
+          <div className="execution-overview-card success"><small>{language === 'es' ? 'Completados correctamente' : language === 'fr' ? 'Terminés avec succès' : 'Succeeded'}</small><b>{fileTotals.succeeded}</b></div>
+          <div className="execution-overview-card partial"><small>{language === 'es' ? 'Con rechazos parciales' : language === 'fr' ? 'Avec rejets partiels' : 'Partial success'}</small><b>{fileTotals.partial}</b></div>
+          <div className="execution-overview-card failed"><small>{language === 'es' ? 'Fallidos' : language === 'fr' ? 'En échec' : 'Failed'}</small><b>{fileTotals.failed}</b></div>
+          <p className="execution-overview-note">{language === 'es' ? 'Conteo de las últimas 50 ejecuciones cargadas. Los archivos en cola o en curso no se cuentan todavía.' : language === 'fr' ? 'Comptage des 50 dernières exécutions chargées. Les fichiers en attente ou en cours ne sont pas encore comptés.' : 'Counts from the latest 50 loaded executions. Queued or running files are not counted yet.'}</p>
+        </section>
         <div className="panel" style={{ padding: '14px 18px', marginBottom: 14 }}>
           <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : language === 'fr' ? 'Connexion à l’API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : language === 'fr' ? 'Données récupérées depuis /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : language === 'fr' ? 'Connexion à FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : language === 'fr' ? 'Connexion impossible. Vérifiez que l’API Java est démarrée.' : 'Could not connect. Check that the Java API is running.')}</p></div><span className={`health-pill api-${apiState}`}>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando' : language === 'fr' ? 'Connexion' : 'Connecting') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</span></div>
         </div>
