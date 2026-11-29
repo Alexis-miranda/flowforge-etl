@@ -109,6 +109,16 @@ public class PipelineExecutor {
                         steps, history, exception, stepStartedAt, context);
             }
             context.assertLeaseValid();
+            String processingStatus = context.get("cash.processingStatus", String.class);
+            if ("FAILED".equals(processingStatus)) {
+                String validationError = context.get(
+                        "cash.validationErrorMessage", String.class);
+                return failExecution(execution, pipeline.id(), step, index,
+                        steps, history,
+                        new IllegalStateException(validationError == null
+                                ? "Cash validation failed" : validationError),
+                        stepStartedAt, context);
+            }
             history.recordSucceeded(step, stepStartedAt);
             persistence.persistStepFinish(execution.executionId(),
                     history.records().get(history.records().size() - 1));
