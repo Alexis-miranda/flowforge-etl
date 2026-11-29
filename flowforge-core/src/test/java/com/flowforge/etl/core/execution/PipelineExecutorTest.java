@@ -161,10 +161,10 @@ class PipelineExecutorTest {
                 List.of(validator, prepare, persist, publish));
 
         PipelineExecutionResult result = executor.execute(createPipeline(List.of(
-                createStep("validate-cash", StepType.TRANSFORM, 1),
-                createStep("prepare-front-cash", StepType.LOAD, 2),
-                createStep("persist-cash", StepType.LOAD, 3),
-                createStep("publish-front-cash", StepType.LOAD, 4))));
+                createStepWithConnector("validate-cash", StepType.TRANSFORM, 1, "cash-validator"),
+                createStepWithConnector("prepare-front-cash", StepType.LOAD, 2, "cash-front-csv-prepare"),
+                createStepWithConnector("persist-cash", StepType.LOAD, 3, "database"),
+                createStepWithConnector("publish-front-cash", StepType.LOAD, 4, "cash-output-publisher"))));
 
         assertEquals(PipelineStatus.FAILED, result.status());
         assertEquals("validate-cash", result.failedStepId());
@@ -1408,6 +1408,20 @@ class PipelineExecutorTest {
                 executedSteps.add(step.id());
             }
         };
+    }
+
+    private PipelineStep createStepWithConnector(
+            String id,
+            StepType type,
+            int order,
+            String connector) {
+        return new PipelineStep(
+                id,
+                id,
+                type,
+                order,
+                new StepConfiguration(Map.of("connector", connector))
+        );
     }
 
     private PipelineStep createStep(
