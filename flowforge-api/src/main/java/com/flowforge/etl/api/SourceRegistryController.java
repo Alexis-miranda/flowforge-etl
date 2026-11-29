@@ -31,18 +31,18 @@ public class SourceRegistryController {
                        enabled, created_at, updated_at
                 FROM flowforge_source_registry
                 ORDER BY source_code
-                """, (rs, row) -> Map.of(
-                "sourceCode", rs.getString("source_code"),
-                "displayName", rs.getString("display_name"),
-                "countryCode", rs.getString("country_code"),
-                "functionalArea", rs.getString("functional_area"),
-                "formatCode", rs.getString("format_code"),
-                "fileExtension", rs.getString("file_extension"),
-                "delimiter", rs.getString("delimiter"),
-                "hasHeader", rs.getBoolean("has_header"),
-                "enabled", rs.getBoolean("enabled"),
-                "createdAt", rs.getTimestamp("created_at").toInstant(),
-                "updatedAt", rs.getTimestamp("updated_at").toInstant()));
+                """, (rs, row) -> Map.ofEntries(
+                Map.entry("sourceCode", rs.getString("source_code")),
+                Map.entry("displayName", rs.getString("display_name")),
+                Map.entry("countryCode", rs.getString("country_code")),
+                Map.entry("functionalArea", rs.getString("functional_area")),
+                Map.entry("formatCode", rs.getString("format_code")),
+                Map.entry("fileExtension", rs.getString("file_extension")),
+                Map.entry("delimiter", rs.getString("delimiter")),
+                Map.entry("hasHeader", rs.getBoolean("has_header")),
+                Map.entry("enabled", rs.getBoolean("enabled")),
+                Map.entry("createdAt", rs.getTimestamp("created_at").toInstant()),
+                Map.entry("updatedAt", rs.getTimestamp("updated_at").toInstant())));
     }
 
     @PostMapping
