@@ -33,7 +33,7 @@ const copy = {
     hash: 'SHA-256 DEL PAYLOAD', reason: 'Motivo de rechazo', accepted: 'Aceptado',
     rejected: 'Rechazado', error: 'No se pudo completar la operación.',
     success: 'Recepción registrada correctamente.', adminOnly: 'Solo ADMIN puede enviar archivos al receptor.',
-    count: 'registros', valid: 'válidos', invalid: 'rechazados', search: 'Buscar archivo o Back Office', all: 'Todos los estados', detail: 'Ver detalle', hideDetail: 'Ocultar detalle', download: 'Descargar CSV', downloading: 'Descargando…', downloadError: 'No se pudo descargar el CSV.',
+    count: 'registros', valid: 'válidos', invalid: 'rechazados', search: 'Buscar archivo o Back Office', all: 'Todos los estados', from: 'Desde', to: 'Hasta', noMatches: 'No hay recepciones que coincidan con los filtros.', detail: 'Ver detalle', hideDetail: 'Ocultar detalle', download: 'Descargar CSV', downloading: 'Descargando…', downloadError: 'No se pudo descargar el CSV.',
   },
   en: {
     eyebrow: 'FINANCIAL DELIVERY', title: 'FRONT receipts',
@@ -47,7 +47,7 @@ const copy = {
     hash: 'PAYLOAD SHA-256', reason: 'Rejection reason', accepted: 'Accepted',
     rejected: 'Rejected', error: 'The operation could not be completed.',
     success: 'Receipt registered successfully.', adminOnly: 'Only ADMIN users can submit files to the receiver.',
-    count: 'records', valid: 'accepted', invalid: 'rejected', search: 'Search file or Back Office', all: 'All statuses', detail: 'View details', hideDetail: 'Hide details', download: 'Download CSV', downloading: 'Downloading…', downloadError: 'Could not download the CSV.',
+    count: 'records', valid: 'accepted', invalid: 'rejected', search: 'Search file or Back Office', all: 'All statuses', from: 'From', to: 'To', noMatches: 'No receipts match these filters.', detail: 'View details', hideDetail: 'Hide details', download: 'Download CSV', downloading: 'Downloading…', downloadError: 'Could not download the CSV.',
   },
   fr: {
     eyebrow: 'LIVRAISON FINANCIÈRE', title: 'Réceptions FRONT',
@@ -61,7 +61,7 @@ const copy = {
     hash: 'SHA-256 DU PAYLOAD', reason: 'Motif du rejet', accepted: 'Accepté',
     rejected: 'Rejeté', error: 'Impossible de terminer l’opération.',
     success: 'Réception enregistrée.', adminOnly: 'Seuls les ADMIN peuvent envoyer des fichiers au récepteur.',
-    count: 'enregistrements', valid: 'acceptés', invalid: 'rejetés', search: 'Rechercher fichier ou Back Office', all: 'Tous les états', detail: 'Voir le détail', hideDetail: 'Masquer le détail', download: 'Télécharger CSV', downloading: 'Téléchargement…', downloadError: 'Impossible de télécharger le CSV.',
+    count: 'enregistrements', valid: 'acceptés', invalid: 'rejetés', search: 'Rechercher fichier ou Back Office', all: 'Tous les états', from: 'Du', to: 'Au', noMatches: 'Aucune réception ne correspond aux filtres.', detail: 'Voir le détail', hideDetail: 'Masquer le détail', download: 'Télécharger CSV', downloading: 'Téléchargement…', downloadError: 'Impossible de télécharger le CSV.',
   },
 } as const;
 
@@ -89,6 +89,8 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [expandedReceipt, setExpandedReceipt] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -142,7 +144,10 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
     const matchesStatus = statusFilter === 'ALL' || receipt.status === statusFilter;
     const haystack = [receipt.sourceFile, receipt.outputFileName, receipt.backOfficeCode,
       receipt.acknowledgementId].join(' ').toLowerCase();
-    return matchesStatus && haystack.includes(search.trim().toLowerCase());
+    const receivedDate = new Date(receipt.receivedAt).toISOString().slice(0, 10);
+    const matchesFrom = !dateFrom || receivedDate >= dateFrom;
+    const matchesTo = !dateTo || receivedDate <= dateTo;
+    return matchesStatus && matchesFrom && matchesTo && haystack.includes(search.trim().toLowerCase());
   });
 
   const downloadCsv = async (receipt: Receipt) => {
@@ -199,8 +204,10 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
         <select className="pipeline-select front-status-filter" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label={t.all}>
           <option value="ALL">{t.all}</option><option value="ACCEPTED">{t.accepted}</option><option value="REJECTED">{t.rejected}</option>
         </select>
+        <label className="front-date-filter"><span>{t.from}</span><input type="date" value={dateFrom} max={dateTo || undefined} onChange={event => setDateFrom(event.target.value)}/></label>
+        <label className="front-date-filter"><span>{t.to}</span><input type="date" value={dateTo} min={dateFrom || undefined} onChange={event => setDateTo(event.target.value)}/></label>
       </div>
-      {loading ? <div className="empty">{t.loading}</div> : receipts.length === 0 ? <div className="empty">{t.empty}</div> : filteredReceipts.length === 0 ? <div className="empty">{t.empty}</div> :
+      {loading ? <div className="empty">{t.loading}</div> : receipts.length === 0 ? <div className="empty">{t.empty}</div> : filteredReceipts.length === 0 ? <div className="empty">{t.noMatches}</div> :
         <div className="front-receipts-list">
           {filteredReceipts.map(receipt => <article className="front-receipt" key={receipt.acknowledgementId}>
             <div className="front-receipt-top">
