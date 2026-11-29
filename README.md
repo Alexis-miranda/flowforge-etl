@@ -67,7 +67,7 @@ The dashboard now reads recent execution records from the REST API and can uploa
 
 The development API supports CSV uploads for Cash executions, querying recent executions, execution status, and step history. See the [API reference](docs/api-reference.md).
 
-**Security boundary:** the development API has no authentication, authorization, TLS termination, or rate limiting and binds to loopback by default. Its local-development CORS allowlist is not a production security boundary. The CSV upload endpoint stores files on the API host; keep the API private and do not use it with sensitive data until authentication, retention, and shared-storage controls are implemented.
+**Security boundary:** the API now uses Spring Security HTTP Basic authentication with `ADMIN` and `VIEWER` roles and binds to loopback by default. `ADMIN` can submit executions and upload CSV files; `VIEWER` can read execution history and details only. Initial admin credentials must be supplied through environment variables. HTTP Basic is suitable for this loopback-only personal setup; do not expose the API beyond the local machine without HTTPS, rate limiting, and a production authentication review. The CSV upload endpoint stores files on the API host; uploaded-file retention remains an operational responsibility.
 
 ## Project status
 
