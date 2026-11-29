@@ -52,7 +52,7 @@ public class SecurityConfiguration {
                 "http://localhost:5173", "http://127.0.0.1:5173",
                 "http://localhost:5174", "http://127.0.0.1:5174",
                 "http://localhost:4173", "http://127.0.0.1:4173"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-File-Name"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
