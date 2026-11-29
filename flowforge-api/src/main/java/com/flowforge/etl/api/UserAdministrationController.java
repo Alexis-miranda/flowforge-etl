@@ -67,6 +67,21 @@ public class UserAdministrationController {
         if (request == null || request.enabled() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
         }
+        if (!request.enabled()) {
+            Integer targetIsEnabledAdmin = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM flowforge_app_user
+                    WHERE username = ? AND role = 'ADMIN' AND enabled = TRUE
+                    """, Integer.class, username);
+            Integer otherEnabledAdmins = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM flowforge_app_user
+                    WHERE role = 'ADMIN' AND enabled = TRUE AND username <> ?
+                    """, Integer.class, username);
+            if (targetIsEnabledAdmin != null && targetIsEnabledAdmin > 0
+                    && (otherEnabledAdmins == null || otherEnabledAdmins == 0)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Cannot disable the last enabled ADMIN account");
+            }
+        }
         int updated = jdbc.update(
                 "UPDATE flowforge_app_user SET enabled = ? WHERE username = ?",
                 request.enabled(), username);
