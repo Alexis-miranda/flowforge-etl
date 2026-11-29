@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Clock3, Database, FileSearch, FileText, Load
 import { Status } from '../../components/Status';
 import type { Run } from './types';
 import { useApp } from '../../app/AppProvider';
+import { useAuth } from '../../auth/AuthProvider';
 import './ExecutionFlow.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
@@ -144,6 +145,7 @@ function statusLabel(status: string, language: 'en' | 'es' | 'fr') {
 
 export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
   const { t, language } = useApp();
+  const { authorization } = useAuth();
   const words = copy[language];
   const [steps, setSteps] = useState<PersistedStep[]>([]);
   const [stepsState, setStepsState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -159,7 +161,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
     setSelectedNodeId(run.failedStepId || 'extract-cash');
     if ((run.totalRecords ?? 0) > 0) {
       setCashRowsState('loading');
-      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/cash-records`, { signal: controller.signal })
+      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/cash-records`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
         .then(response => {
           if (!response.ok) throw new Error(`API responded ${response.status}`);
           return response.json();
@@ -178,7 +180,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
     }
     if ((run.rejectedRecords ?? 0) > 0) {
       setRejectedRowsState('loading');
-      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/rejected-records`, { signal: controller.signal })
+      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/rejected-records`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
         .then(response => {
           if (!response.ok) throw new Error(`API responded ${response.status}`);
           return response.json();
@@ -195,7 +197,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
       setRejectedRowsState('loaded');
     }
 
-    fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/steps`, { signal: controller.signal })
+    fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/steps`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
       .then(response => {
         if (!response.ok) throw new Error(`API responded ${response.status}`);
         return response.json();
@@ -208,7 +210,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
       });
     return () => controller.abort();
-  }, [run.id, run.failedStepId, run.rejectedRecords, run.totalRecords]);
+  }, [authorization, run.id, run.failedStepId, run.rejectedRecords, run.totalRecords]);
 
   const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
     const persisted = steps.find(step => step.stepId === node.id);
