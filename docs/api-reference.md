@@ -60,9 +60,29 @@ The required Cash parameters are `input`, `backOfficeCode`, and `outputDirectory
 - `DISPATCHED`: RabbitMQ confirmed publication, but the worker has not yet created an execution snapshot.
 - After the worker starts, the persisted execution status is returned.
 
-## Security and limitations
+## Authentication and authorization
 
-This is a development API, not a public endpoint. It has no authentication, authorization, TLS termination, rate limiting, or production-grade CORS policy and binds to loopback by default. Do not expose it to an untrusted network.
+All API endpoints require HTTP Basic authentication except CORS preflight requests. Credentials are checked against the PostgreSQL `flowforge_app_user` table. Passwords are stored as BCrypt hashes (cost factor 12). Authentication is stateless; the dashboard keeps the Basic authorization header in memory and asks the user to sign in again after a page reload.
+
+| Role | Permissions |
+| --- | --- |
+| `ADMIN` | Read executions, upload CSV files, submit executions, list/create/disable users |
+| `VIEWER` | Read execution history, status, steps, cash records and rejected records |
+
+The first admin is bootstrapped on API startup when no admin exists. Configure `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD`; the password must contain at least 12 characters. The API fails startup rather than creating a default or empty-password admin.
+
+Create a read-only viewer (admin credentials required):
+
+```bash
+curl -u "$FLOWFORGE_ADMIN_USERNAME:$FLOWFORGE_ADMIN_PASSWORD" \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"viewer1","password":"use-a-unique-password-of-12-chars","role":"VIEWER"}' \
+  http://127.0.0.1:8080/api/users
+```
+
+List users with `GET /api/users`. Disable an account with `PATCH /api/users/{username}/enabled` and body `{"enabled":false}`. These endpoints require `ADMIN`.
+
+The API binds to `127.0.0.1` by default and its CORS allowlist is limited to local Vite origins. HTTP Basic must only be used over loopback or HTTPS. Do not expose this development API to an untrusted network. CORS is not an authentication boundary.
 
 The outbox dispatcher is a single-process polling loop; multiple API instances need an atomic outbox-claim/lease mechanism. A request dead-lettered before the worker creates an execution snapshot may remain reported as `DISPATCHED`; durable consumer/DLQ outcome tracking is future work.
 
