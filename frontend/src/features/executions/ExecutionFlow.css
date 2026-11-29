@@ -482,3 +482,24 @@
 :root[data-theme="light"] .execution-overview-note{color:#748494}
 @media(max-width:760px){.execution-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.execution-overview-card{padding:10px}.execution-overview-card b{font-size:20px}}
+
+
+/* Per-file record quality metrics in the execution list and detail view. */
+.run-record-metrics{display:flex;flex-direction:column;gap:5px;min-width:150px;max-width:220px}
+.run-record-counts{display:flex;justify-content:space-between;gap:8px;font-size:10px;font-weight:700;white-space:nowrap}
+.run-record-counts .good{color:#36b875}
+.run-record-counts .bad{color:#e16b70}
+.run-record-bar{display:flex;width:100%;height:8px;overflow:hidden;border-radius:999px;background:#263746}
+.run-record-bar .good-fill{display:block;height:100%;background:#20a45b}
+.run-record-bar .bad-fill{display:block;height:100%;background:#d84b55}
+.run-record-metrics>small{font-size:9px;color:#91a7b8;white-space:nowrap}
+.run-record-pending{color:#91a7b8}
+.flow-record-summary{width:min(100%,430px)}
+.flow-record-summary>div em{font-size:9px;font-style:normal;color:#a9c5b7}
+.flow-record-summary .rejected em{color:#e6aeb0}
+.flow-record-summary .flow-record-bar{grid-column:1/-1;margin-top:2px;height:10px}
+:root[data-theme="light"] .run-record-metrics>small{color:#718494}
+:root[data-theme="light"] .run-record-bar{background:#dbe5ec}
+:root[data-theme="light"] .flow-record-summary>div em{color:#367553}
+:root[data-theme="light"] .flow-record-summary .rejected em{color:#a84d4d}
+@media(max-width:760px){.run-record-metrics{min-width:125px}.run-record-counts{font-size:9px}}
