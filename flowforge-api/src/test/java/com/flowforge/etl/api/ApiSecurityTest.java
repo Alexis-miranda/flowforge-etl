@@ -6,7 +6,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
@@ -17,6 +16,7 @@ import java.util.List;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ExecutionController.class)
@@ -51,18 +51,17 @@ class ApiSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "viewer", roles = "VIEWER")
     void viewerCanReadExecutionHistory() throws Exception {
         when(queryService.findRecent(25)).thenReturn(List.of());
 
-        mvc.perform(get("/api/executions"))
+        mvc.perform(get("/api/executions").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser(username = "viewer", roles = "VIEWER")
     void viewerCannotSubmitAnExecution() throws Exception {
-        mvc.perform(post("/api/executions")
+        mvc.perform(post("/api/executions").with(user("viewer").roles("VIEWER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pipelineType\":\"cash\",\"parameters\":{}}"))
                 .andExpect(status().isForbidden());
@@ -71,7 +70,7 @@ class ApiSecurityTest {
     @Test
     @WithMockUser(username = "viewer", roles = "VIEWER")
     void viewerCannotUploadCsvFiles() throws Exception {
-        mvc.perform(post("/api/uploads")
+        mvc.perform(post("/api/uploads").with(user("viewer").roles("VIEWER"))
                         .header("X-File-Name", "input.csv")
                         .contentType("text/csv")
                         .content("accountCode,currency,amount"))
@@ -79,11 +78,10 @@ class ApiSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = "ADMIN")
     void adminCanReadExecutionHistory() throws Exception {
         when(queryService.findRecent(25)).thenReturn(List.of());
 
-        mvc.perform(get("/api/executions"))
+        mvc.perform(get("/api/executions").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
     }
 }
