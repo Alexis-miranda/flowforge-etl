@@ -83,6 +83,11 @@ CREATE TABLE IF NOT EXISTS public.flowforge_source_registry (
     CONSTRAINT flowforge_source_registry_code_not_blank CHECK (LENGTH(TRIM(source_code)) > 0),
     CONSTRAINT flowforge_source_registry_name_not_blank CHECK (LENGTH(TRIM(display_name)) > 0),
     CONSTRAINT flowforge_source_registry_country_format CHECK (country_code ~ '^[A-Z]{2}
+    CONSTRAINT flowforge_source_registry_area CHECK (functional_area = 'CASH'),
+    CONSTRAINT flowforge_source_registry_extension CHECK (file_extension = '.csv')
+);
+
+-- The optional reconciliation schema is intentionally not included here.
 ),
     CONSTRAINT flowforge_source_registry_area CHECK (functional_area = 'CASH'),
     CONSTRAINT flowforge_source_registry_extension CHECK (file_extension = '.csv')
