@@ -29,6 +29,33 @@ class FrontSimulatorControllerTest {
                 .andExpect(status().isOk());
     }
 
+
+    @Test
+    void viewerCanReadReceiptDetails() throws Exception {
+        when(simulator.findReceipt("7b2f6a7c-5b7f-4e3f-a7d1-b2c3d4e5f607")).thenReturn(
+                new FrontSimulatorService.Receipt("7b2f6a7c-5b7f-4e3f-a7d1-b2c3d4e5f607",
+                        "test.csv", "TEST", "newcash_TEST.csv", "a".repeat(64),
+                        "ACCEPTED", 1, 1, 0, null, Instant.EPOCH));
+        mvc.perform(get("/api/front/receipts/7b2f6a7c-5b7f-4e3f-a7d1-b2c3d4e5f607")
+                .with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceFile").value("test.csv"));
+    }
+
+    @Test
+    void viewerCanDownloadPublishedCsvArtifact() throws Exception {
+        when(simulator.download("7b2f6a7c-5b7f-4e3f-a7d1-b2c3d4e5f607"))
+                .thenReturn(new FrontSimulatorService.DownloadedArtifact(
+                        "newcash_TEST.csv", "accountCode,currency,amount\\n".getBytes(),
+                        "a".repeat(64)));
+        mvc.perform(get("/api/front/receipts/7b2f6a7c-5b7f-4e3f-a7d1-b2c3d4e5f607/file")
+                .with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"newcash_TEST.csv\""))
+                .andExpect(content().contentType("text/csv"))
+                .andExpect(content().string("accountCode,currency,amount\\n"));
+    }
+
     @Test
     void viewerCannotSubmitArtifact() throws Exception {
         mvc.perform(post("/api/front/receipts")
