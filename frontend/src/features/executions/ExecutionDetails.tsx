@@ -208,7 +208,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
         if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
       });
     return () => controller.abort();
-  }, [run.id, run.failedStepId, run.rejectedRecords]);
+  }, [run.id, run.failedStepId, run.rejectedRecords, run.totalRecords]);
 
   const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
     const persisted = steps.find(step => step.stepId === node.id);
@@ -283,7 +283,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                 </span>
                 <span className="flow-node-status"><Icon size={15}/>{statusLabel(item.status, language)}</span>
               </button>
-              {item.node.id === 'validate-cash' && hasRecordMetrics && rejectedCount > 0 && <div className={`flow-branch-grid ${validCount > 0 ? 'has-valid-route' : 'rejected-only'}`}>
+              {item.node.id === 'validate-cash' && hasRecordMetrics && (validCount > 0 || rejectedCount > 0) && <div className={`flow-branch-grid ${validCount > 0 ? 'has-valid-route' : 'rejected-only'}`}>
                 {validCount > 0 && <div className="flow-branch-card valid">
                   <b>{words.validBranch}</b><strong>{validCount}</strong><small>{words.validRoute}</small>
                   <details className="flow-rejected-details">
@@ -300,7 +300,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                     {cashRowsState === 'loaded' && acceptedRows.length === 0 && <small>{language === 'es' ? 'No hay registros aceptados guardados.' : language === 'fr' ? 'Aucune ligne acceptée enregistrée.' : 'No accepted rows were persisted.'}</small>}
                   </details>
                 </div>}
-                <div className="flow-branch-card rejected">
+                {rejectedCount > 0 && <div className="flow-branch-card rejected">
                   <div className="flow-rejected-node"><AlertCircle size={19}/><span><b>CashRejected</b><small>{words.rejectedNodeDescription}</small></span></div>
                   <b>{words.rejectedBranch}</b><strong>{rejectedCount}</strong><small>{words.rejectedRoute}</small>
                   <details className="flow-rejected-details">
@@ -316,7 +316,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                       {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
                     </div>)}
                   </details>
-                </div>
+                </div>}
               </div>}
             </div>;
           })}
