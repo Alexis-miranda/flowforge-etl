@@ -94,6 +94,20 @@ class ApiSecurityTest {
     }
 
     @Test
+    void adminCanListUsers() throws Exception {
+        mvc.perform(get("/api/users").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminCanCreateAViewerAccount() throws Exception {
+        mvc.perform(post("/api/users").with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"username\\":\\"newviewer\\",\\"password\\":\\"LongPassword123!\\",\\"role\\":\\"VIEWER\\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void adminCanReadExecutionHistory() throws Exception {
         when(queryService.findRecent(25)).thenReturn(List.of());
 
