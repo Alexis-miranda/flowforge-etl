@@ -59,7 +59,6 @@ class ApiSecurityTest {
     }
 
     @Test
-    @WithMockUser(username = "viewer", roles = "VIEWER")
     void viewerCannotSubmitAnExecution() throws Exception {
         mvc.perform(post("/api/executions").with(user("viewer").roles("VIEWER"))
                         .contentType(MediaType.APPLICATION_JSON)
