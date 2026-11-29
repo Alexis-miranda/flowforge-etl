@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
 
@@ -19,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(ExecutionController.class)
+@WebMvcTest({ExecutionController.class, UserAdministrationController.class})
 @Import(SecurityConfiguration.class)
 @TestPropertySource(properties = {
         "flowforge.api.upload-dir=target/test-uploads",
@@ -31,6 +32,9 @@ class ApiSecurityTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private JdbcTemplate jdbc;
 
     @MockitoBean
     private ExecutionRequestService requestService;
@@ -72,6 +76,20 @@ class ApiSecurityTest {
                         .header("X-File-Name", "input.csv")
                         .contentType("text/csv")
                         .content("accountCode,currency,amount"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void viewerCannotListUsers() throws Exception {
+        mvc.perform(get("/api/users").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void viewerCannotCreateUsers() throws Exception {
+        mvc.perform(post("/api/users").with(user("viewer").roles("VIEWER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"username\\":\\"newviewer\\",\\"password\\":\\"LongPassword123!\\",\\"role\\":\\"VIEWER\\"}"))
                 .andExpect(status().isForbidden());
     }
 
