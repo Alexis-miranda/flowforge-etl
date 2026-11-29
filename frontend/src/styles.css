@@ -247,3 +247,10 @@
 :root[data-theme="light"] .front-detail-panel{border-color:#dce3e9;background:#f7f9fa}
 :root[data-theme="light"] .front-detail-panel code{color:#526273}
 @media(max-width:560px){.front-filter-toolbar{align-items:stretch;flex-direction:column}.front-status-filter{width:100%}.front-detail-panel{grid-template-columns:1fr}.front-receipt-actions{flex-wrap:wrap}}
+
+.front-date-filter{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border:1px solid #293644;border-radius:7px;background:#151f2a;color:#8291a0;font-size:9px;white-space:nowrap}
+.front-date-filter input{width:112px;border:0;outline:0;background:transparent;color:#dbe4ec;font:inherit;color-scheme:dark}
+:root[data-theme="light"] .front-date-filter{background:#f8fafb;border-color:#d8e0e6;color:#526273}
+:root[data-theme="light"] .front-date-filter input{color:#263545;color-scheme:light}
+@media(max-width:900px){.front-filter-toolbar{flex-wrap:wrap}.front-search{flex-basis:100%}}
+@media(max-width:560px){.front-date-filter{justify-content:space-between}.front-date-filter input{flex:1}}
