@@ -5,6 +5,7 @@ import type { ExecutionFilter, Run, RunStatus } from '../features/executions/typ
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
 import { NewExecutionModal, type NewExecutionInput } from '../features/executions/NewExecutionModal';
 import { useApp } from '../app/AppProvider';
+import { useAuth } from '../auth/AuthProvider';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
@@ -27,6 +28,8 @@ function toRunStatus(status: string, startedAt?: string | null): RunStatus {
 
 export default function Dashboard() {
   const { t, language, setLanguage, theme, setTheme } = useApp();
+  const { authorization, username, roles, logout } = useAuth();
+  const isAdmin = roles.includes('ADMIN');
   const [runs, setRuns] = useState<Run[]>([]);
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'error'>('loading');
   const [filter, setFilter] = useState<ExecutionFilter>('All runs');
@@ -48,8 +51,11 @@ export default function Dashboard() {
   }), [runs]);
 
   const refreshExecutions = async () => {
+    if (!authorization) return;
     try {
-      const response = await fetch(`${API_BASE}/api/executions?limit=50`);
+      const response = await fetch(`${API_BASE}/api/executions?limit=50`, {
+        headers: { Authorization: authorization }, cache: 'no-store'
+      });
       if (!response.ok) throw new Error(`API responded ${response.status}`);
       const payload = await response.json() as Array<{
         executionId: string; pipelineId: string; status: string;
@@ -81,15 +87,16 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (!authorization) return;
     void refreshExecutions();
     const timer = window.setInterval(() => void refreshExecutions(), 5000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [authorization]);
 
   const launch = async ({ file }: NewExecutionInput) => {
     const response = await fetch(`${API_BASE}/api/uploads`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name) },
+      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name), Authorization: authorization ?? '' }, 
       body: file
     });
     const payload = await response.json();
@@ -121,6 +128,8 @@ export default function Dashboard() {
               <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
             </select>
           </label>
+          <span className="auth-user">{username}</span>
+          <button className="text-btn" onClick={logout}>Salir</button>
           <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeDark') : t('themeLight')}>
             {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
           </button>
@@ -129,7 +138,7 @@ export default function Dashboard() {
       <div className="page">
         <div className="welcome">
           <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
-          <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>
+          {isAdmin && <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>}
         </div>
         <section className="execution-overview" aria-label={language === 'es' ? 'Resumen de archivos' : language === 'fr' ? 'Résumé des fichiers' : 'File outcome summary'}>
           <div className="execution-overview-card"><small>{language === 'es' ? 'Archivos procesados' : language === 'fr' ? 'Fichiers traités' : 'Files processed'}</small><b>{fileTotals.processed}</b></div>
