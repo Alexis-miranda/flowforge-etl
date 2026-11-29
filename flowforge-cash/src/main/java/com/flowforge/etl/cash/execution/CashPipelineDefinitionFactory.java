@@ -50,8 +50,24 @@ public final class CashPipelineDefinitionFactory {
             Path outputDirectory,
             String columns,
             String sourceFile) {
+        return create(pipelineId, input, backOfficeCode, outputDirectory,
+                columns, sourceFile, ",", true);
+    }
+
+    public static PipelineDefinition create(
+            String pipelineId,
+            Path input,
+            String backOfficeCode,
+            Path outputDirectory,
+            String columns,
+            String sourceFile,
+            String delimiter,
+            boolean hasHeader) {
         if (pipelineId == null || pipelineId.isBlank()) {
             throw new IllegalArgumentException("Pipeline ID must not be blank");
+        }
+        if (delimiter == null || delimiter.length() != 1) {
+            throw new IllegalArgumentException("CSV delimiter must be one character");
         }
 
         String timestamp = LocalDateTime.now().format(TIMESTAMP);
@@ -70,7 +86,8 @@ public final class CashPipelineDefinitionFactory {
                                         "connector", "default",
                                         "path", input.toString(),
                                         "outputKey", "rawCashRecords",
-                                        "delimiter", ",",
+                                        "delimiter", delimiter,
+                                        "hasHeader", Boolean.toString(hasHeader),
                                         "requiredHeaders",
                                         "accountCode,adjustmentId,currency,amount"
                                 ))
