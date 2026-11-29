@@ -96,9 +96,15 @@ public class CashValidator implements StepExecutor {
         context.put("cash.totalRecords", records.size());
         context.put("cash.validRecords", validRecords.size());
         context.put("cash.rejectedRecords", rejectedRecords.size());
-        context.put("cash.processingStatus",
-                rejectedRecords.isEmpty() ? "SUCCEEDED"
-                        : validRecords.isEmpty() ? "FAILED" : "PARTIAL_SUCCESS");
+        String processingStatus = records.isEmpty() || validRecords.isEmpty()
+                ? "FAILED"
+                : rejectedRecords.isEmpty() ? "SUCCEEDED" : "PARTIAL_SUCCESS";
+        context.put("cash.processingStatus", processingStatus);
+        if ("FAILED".equals(processingStatus)) {
+            context.put("cash.validationErrorMessage", records.isEmpty()
+                    ? "Cash validation failed: input contains no data records"
+                    : rejectionSummary(rejectedRecords));
+        }
     }
 
     private String validate(
