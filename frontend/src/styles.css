@@ -227,3 +227,23 @@
 :root[data-theme="light"] .front-rejection-reason{border-color:#efc8c5;background:#fff0ef;color:#713c39}
 :root[data-theme="light"] .front-rejection-reason b{color:#a83e38}
 @media(max-width:680px){.front-receive-form{align-items:stretch;flex-direction:column}.front-receive-form .form-input{max-width:none}.front-receive-form .primary{justify-content:center}.front-receipt-top{align-items:flex-start}.front-receipt-metrics{gap:8px 13px}.front-receipt-date{margin-left:0;width:100%}.front-receipt-meta{grid-template-columns:1fr}}
+
+/* FRONT receipt search, detail and artifact download */
+.front-filter-toolbar{display:flex;align-items:center;gap:9px;margin:0 0 12px}
+.front-search{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;height:36px;padding:0 10px;border:1px solid #293644;border-radius:7px;background:#151f2a;color:#8291a0}
+.front-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#dbe4ec;font-size:10px}
+.front-search input::placeholder{color:#6f7e8e}
+.front-status-filter{min-width:150px;height:36px}
+.front-receipt-actions{display:flex;gap:8px;margin-top:11px}
+.front-receipt-actions .secondary{display:inline-flex;align-items:center;gap:6px}
+.front-detail-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px;padding:11px;border:1px solid #253440;border-radius:8px;background:#121c26}
+.front-detail-panel>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.front-detail-panel small{font-size:8px;letter-spacing:.6px;color:#718091;font-weight:700}
+.front-detail-panel code{font-size:9px;color:#aebbc8;overflow-wrap:anywhere;white-space:normal}
+.front-detail-panel .front-rejection-reason{grid-column:1/-1}
+:root[data-theme="light"] .front-search,:root[data-theme="light"] .front-status-filter{background:#f8fafb;border-color:#d8e0e6;color:#526273}
+:root[data-theme="light"] .front-search input{color:#263545}
+:root[data-theme="light"] .front-search input::placeholder{color:#8190a0}
+:root[data-theme="light"] .front-detail-panel{border-color:#dce3e9;background:#f7f9fa}
+:root[data-theme="light"] .front-detail-panel code{color:#526273}
+@media(max-width:560px){.front-filter-toolbar{align-items:stretch;flex-direction:column}.front-status-filter{width:100%}.front-detail-panel{grid-template-columns:1fr}.front-receipt-actions{flex-wrap:wrap}}
