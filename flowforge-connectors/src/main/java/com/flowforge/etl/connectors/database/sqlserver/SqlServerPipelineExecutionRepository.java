@@ -3,8 +3,6 @@ package com.flowforge.etl.connectors.database.sqlserver;
 
 import com.flowforge.etl.core.domain.PipelineStatus;
 import com.flowforge.etl.core.execution.PipelineExecutionResult;
-import com.flowforge.etl.core.execution.RejectedCashRecord;
-import com.flowforge.etl.core.execution.PersistedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.PersistedStepExecutionStatus;
@@ -332,73 +330,6 @@ public final class SqlServerPipelineExecutionRepository
     }
 
  
-    @Override
-    public List<PersistedCashRecord> findCashRecords(String sourceFile) {
-        requireText(sourceFile, "Source file");
-        String sql = """
-                SELECT SourceRowNumber, AccountCode, AdjustmentId, Currency,
-                       CAST(Amount AS VARCHAR(50)) AS Amount,
-                       RawRecord, ProcessingStatus, RejectionReason
-                FROM dbo.T_MASTER_CASH
-                WHERE SourceFile = ?
-                ORDER BY SourceRowNumber
-                """;
-        List<PersistedCashRecord> records = new ArrayList<>();
-        try (Connection connection = SqlServerConnectionFactory.openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, sourceFile);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    records.add(new PersistedCashRecord(
-                            resultSet.getLong("SourceRowNumber"),
-                            resultSet.getString("AccountCode"),
-                            resultSet.getString("AdjustmentId"),
-                            resultSet.getString("Currency"),
-                            resultSet.getString("Amount"),
-                            resultSet.getString("RawRecord"),
-                            resultSet.getString("ProcessingStatus"),
-                            resultSet.getString("RejectionReason")));
-                }
-            }
-        } catch (SQLException exception) {
-            throw new IllegalStateException("Could not read persisted cash rows", exception);
-        }
-        return List.copyOf(records);
-    }
-
-    @Override
-    public List<RejectedCashRecord> findRejectedCashRecords(String sourceFile) {
-        requireText(sourceFile, "Source file");
-        String sql = """
-                SELECT SourceRowNumber, AccountCode, AdjustmentId, Currency,
-                       CONVERT(VARCHAR(50), Amount) AS Amount,
-                       RawRecord, RejectionReason
-                FROM dbo.T_MASTER_CASH
-                WHERE SourceFile = ? AND ProcessingStatus = 'REJECTED'
-                ORDER BY SourceRowNumber
-                """;
-        List<RejectedCashRecord> records = new ArrayList<>();
-        try (Connection connection = SqlServerConnectionFactory.openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, sourceFile);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    records.add(new RejectedCashRecord(
-                            resultSet.getLong("SourceRowNumber"),
-                            resultSet.getString("AccountCode"),
-                            resultSet.getString("AdjustmentId"),
-                            resultSet.getString("Currency"),
-                            resultSet.getString("Amount"),
-                            resultSet.getString("RawRecord"),
-                            resultSet.getString("RejectionReason")));
-                }
-            }
-        } catch (SQLException exception) {
-            throw new IllegalStateException("Could not read rejected cash rows", exception);
-        }
-        return List.copyOf(records);
-    }
-
     private static void bindSnapshot(
             PreparedStatement statement,
             PipelineExecutionSnapshot snapshot) throws SQLException {

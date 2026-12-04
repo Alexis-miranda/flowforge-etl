@@ -55,7 +55,14 @@ The recovery CLI retries pending local output deliveries using persisted deliver
 | `flowforge-architecture-tests` | Test-only module with executable module-boundary rules (ArchUnit). |
 | `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
 
-The Cash module composes generic pipeline primitives with Cash-specific steps and adapters. The engine is **not yet fully independent** of Cash: `PipelineExecutor` and `PipelineExecutionResult` still read Cash context keys and step ids, and the engine's repository contract exposes Cash record queries. Removing that coupling is phase F2 of the architecture refactor.
+The Cash module composes generic pipeline primitives with Cash-specific steps and adapters. The engine has no Cash knowledge:
+
+- **Outcome policy.** Each `PipelineDefinition` carries an `OutcomePolicy` (`com.flowforge.etl.core.outcome`). The engine handles technical failures, when a step throws, by itself. The policy decides the business outcome: when a run is a partial success, when it must stop early although every step succeeded, and which record counts to report. The default policy, `allStepsMustSucceed()`, reports no counts.
+- **Cash rules.** `CashOutcomePolicy` (flowforge-cash) holds the Cash rules that used to live in `PipelineExecutor`:
+  - When validation fails, `persist-cash` still runs so the rejected rows are kept. The run then fails, attributed to `validate-cash`, and publication is skipped.
+  - Accepted and rejected rows together make a `PARTIAL_SUCCESS`.
+  - Only rejected rows make a `FAILED` run.
+- **Cash results.** Queries for retained Cash rows are a Cash port (`CashResultsRepository`, with a PostgreSQL adapter), not part of the engine's `PipelineExecutionRepository`.
 
 ### Enforced boundaries
 
@@ -66,7 +73,7 @@ The Cash module composes generic pipeline primitives with Cash-specific steps an
 - Messaging does not depend on connectors, Cash or the API; connectors do not depend on Cash or the API.
 - The SQL Server driver is only used by SQL Server adapters.
 
-Rules that the code does not satisfy yet are *frozen* with ArchUnit's `FreezingArchRule`: today's violations are recorded in `flowforge-architecture-tests/src/test/resources/archunit_store`, so only new violations fail. When a violation is fixed, ArchUnit removes it from the store; commit that change. The frozen rules are the Cash types and queries still in the engine, and SQL Server classes outside `sqlserver` packages. `CoreBusinessVocabularyTest` covers what ArchUnit cannot see: Cash string literals in engine sources, with a list of known files that may only shrink.
+Rules that the code does not satisfy yet are *frozen* with ArchUnit's `FreezingArchRule`: today's violations are recorded in `flowforge-architecture-tests/src/test/resources/archunit_store`, so only new violations fail. When a violation is fixed, ArchUnit removes it from the store; commit that change. The only frozen rule left covers SQL Server classes outside `sqlserver` packages. `CoreBusinessVocabularyTest` covers what ArchUnit cannot see: it fails if any engine source contains a Cash string literal, such as a context key or a step id.
 
 ## Persistence model
 

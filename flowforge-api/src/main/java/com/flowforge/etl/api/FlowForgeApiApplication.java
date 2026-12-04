@@ -1,5 +1,8 @@
 package com.flowforge.etl.api;
 
+import com.flowforge.etl.cash.results.postgresql.PostgresCashResultsRepository;
+import com.flowforge.etl.cash.results.CashResultsRepository;
+
 import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -35,9 +38,17 @@ public class FlowForgeApiApplication {
         return new ExecutionRequestService(outbox, java.time.Clock.systemUTC());
     }
 
+    /** The API runs on PostgreSQL only (its DataSource and Flyway migrations are PostgreSQL). */
+    @Bean
+    CashResultsRepository cashResultsRepository() {
+        return new PostgresCashResultsRepository();
+    }
+
     @Bean
     ExecutionQueryService executionQueryService(
-            PipelineExecutionRepository repository, PipelineExecutionRequestOutbox outbox) {
-        return new ExecutionQueryService(repository, outbox);
+            PipelineExecutionRepository repository,
+            PipelineExecutionRequestOutbox outbox,
+            CashResultsRepository cashResults) {
+        return new ExecutionQueryService(repository, outbox, cashResults);
     }
 }

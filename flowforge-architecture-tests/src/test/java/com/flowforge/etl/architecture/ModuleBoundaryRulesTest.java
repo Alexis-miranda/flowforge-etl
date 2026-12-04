@@ -41,17 +41,17 @@ class ModuleBoundaryRulesTest {
 
     @Test
     void coreHasNoCashTypes() {
-        ArchRule rule = freeze(noClasses().that().resideInAPackage(CORE)
+        ArchRule rule = noClasses().that().resideInAPackage(CORE)
                 .should().haveSimpleNameContaining("Cash")
-                .because("Cash is a business module built on the engine, not part of it"));
+                .because("Cash is a business module built on the engine, not part of it");
         rule.check(ProductionClasses.all());
     }
 
     @Test
     void coreHasNoCashOperations() {
-        ArchRule rule = freeze(noClasses().that().resideInAPackage(CORE)
+        ArchRule rule = noClasses().that().resideInAPackage(CORE)
                 .should().dependOnClassesThat().haveSimpleNameContaining("Cash")
-                .because("engine contracts must not expose Cash records or queries"));
+                .because("engine contracts must not expose Cash records or queries");
         rule.check(ProductionClasses.all());
     }
 

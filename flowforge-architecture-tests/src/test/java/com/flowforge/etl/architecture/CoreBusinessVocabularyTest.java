@@ -17,17 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * ArchUnit sees types and calls, not string constants. The engine is coupled to Cash
  * through context keys such as {@code "cash.validRecords"} and step ids such as
  * {@code "persist-cash"}, so this test scans the engine sources for them.
- *
- * <p>{@link #KNOWN_OFFENDERS} is the frozen list for this check. It may only shrink: a file
- * that drops its Cash literals must be removed from the list, and no file may be added.
  */
 class CoreBusinessVocabularyTest {
 
     private static final Pattern CASH_LITERAL = Pattern.compile("\"[^\"]*cash[^\"]*\"", Pattern.CASE_INSENSITIVE);
-
-    private static final Set<String> KNOWN_OFFENDERS = Set.of(
-            "com/flowforge/etl/core/execution/PipelineExecutionResult.java",
-            "com/flowforge/etl/core/execution/PipelineExecutor.java");
 
     @Test
     void engineSourcesContainNoCashStringLiterals() throws IOException {
@@ -44,7 +37,7 @@ class CoreBusinessVocabularyTest {
                 }
             }
         }
-        assertEquals(KNOWN_OFFENDERS, offenders,
-                "Engine files with Cash string literals changed. Remove fixed files from KNOWN_OFFENDERS; never add new ones.");
+        assertEquals(Set.of(), offenders,
+                "Engine sources must not contain Cash context keys or step ids; move the rule to flowforge-cash.");
     }
 }

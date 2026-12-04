@@ -1,8 +1,9 @@
 package com.flowforge.etl.api;
 
 import com.flowforge.etl.core.execution.PersistedStepExecution;
-import com.flowforge.etl.core.execution.RejectedCashRecord;
-import com.flowforge.etl.core.execution.PersistedCashRecord;
+import com.flowforge.etl.cash.results.CashResultsRepository;
+import com.flowforge.etl.cash.results.PersistedCashRecord;
+import com.flowforge.etl.cash.results.RejectedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -20,12 +21,15 @@ public final class ExecutionQueryService {
 
     private final PipelineExecutionRepository executions;
     private final PipelineExecutionRequestOutbox requests;
+    private final CashResultsRepository cashResults;
 
     public ExecutionQueryService(
             PipelineExecutionRepository executions,
-            PipelineExecutionRequestOutbox requests) {
+            PipelineExecutionRequestOutbox requests,
+            CashResultsRepository cashResults) {
         this.executions = Objects.requireNonNull(executions, "Execution repository must not be null");
         this.requests = Objects.requireNonNull(requests, "Request outbox must not be null");
+        this.cashResults = Objects.requireNonNull(cashResults, "Cash results repository must not be null");
     }
 
     public Optional<ExecutionStatus> findStatus(UUID executionId) {
@@ -78,7 +82,7 @@ public final class ExecutionQueryService {
                 status.sourceFile(),
                 status.sourceFile() == null
                         ? List.of()
-                        : executions.findCashRecords(status.sourceFile())));
+                        : cashResults.findCashRecords(status.sourceFile())));
     }
 
     public Optional<ExecutionRejectedRecords> findRejectedRecords(UUID executionId) {
@@ -87,7 +91,7 @@ public final class ExecutionQueryService {
                 status.sourceFile(),
                 status.sourceFile() == null
                         ? List.of()
-                        : executions.findRejectedCashRecords(status.sourceFile())));
+                        : cashResults.findRejectedCashRecords(status.sourceFile())));
     }
 
     private static ExecutionStatus toStatus(

@@ -1,4 +1,4 @@
-package com.flowforge.etl.core.execution;
+package com.flowforge.etl.cash.results;
 
 /** A rejected cash row retained in the master audit table. */
 public record RejectedCashRecord(
