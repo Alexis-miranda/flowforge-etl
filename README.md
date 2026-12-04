@@ -27,9 +27,13 @@ This repository currently represents a **first functional Cash MVP / vertical sl
 - A long-running Cash worker with execution leases, bounded retry handling, and dead-letter queue routing.
 - Spring Boot REST API with Spring Security HTTP Basic authentication.
 - ADMIN and VIEWER roles, PostgreSQL-backed users, BCrypt password hashes, and an ADMIN user-management API.
-- React + TypeScript dashboard with login/logout, execution views, CSV upload, ADMIN-only user/source management, and a FRONT receipt workspace for acknowledgement history.
+- React + TypeScript dashboard with a URL per view (overview, pipelines, executions, execution detail, results and errors, history with filters, users, sources, FRONT receipts, settings), CSV upload, ADMIN-only user/source management, and Vitest tests. See [docs/frontend.md](docs/frontend.md).
 
-## Simulated FRONT receiver\n\nThe API includes a local simulated receiver for published Cash output artifacts. `POST /api/front/receipts` accepts a JSON body such as `{"sourceFile":"cash_input.csv"}` and returns a persisted acknowledgement; repeated submissions for the same source file and payload hash return the existing acknowledgement. `GET /api/front/receipts?limit=25` lists recent receipts. Both ADMIN and VIEWER can read receipts; only ADMIN can submit an artifact to the receiver. The dashboard exposes this history under **FRONT receipts / Recepciones FRONT**, including status, record counts, acknowledgement ID and payload SHA-256. Operators can expand a receipt to inspect its metadata, download the exact published CSV artifact, and filter the history by file/Back Office/ACK text, receiver status, or received-date range. This is a simulator only: it does not deliver to an external Back Office or use SFTP.\n\n## First Cash workflow
+## Simulated FRONT receiver
+
+The API includes a local simulated receiver for published Cash output artifacts. `POST /api/front/receipts` accepts a JSON body such as `{"sourceFile":"cash_input.csv"}` and returns a persisted acknowledgement; repeated submissions for the same source file and payload hash return the existing acknowledgement. `GET /api/front/receipts?limit=25` lists recent receipts. Both ADMIN and VIEWER can read receipts; only ADMIN can submit an artifact to the receiver. The dashboard exposes this history under **FRONT receipts / Recepciones FRONT**, including status, record counts, acknowledgement ID and payload SHA-256. Operators can expand a receipt to inspect its metadata, download the exact published CSV artifact, and filter the history by file/Back Office/ACK text, receiver status, or received-date range. This is a simulator only: it does not deliver to an external Back Office or use SFTP.
+
+## First Cash workflow
 
 The current Cash pipeline covers these stages:
 
@@ -68,7 +72,7 @@ Maven modules:
 | `flowforge-api` | Spring Boot REST API: authentication, upload, request submission and queries. |
 | `flowforge-worker` | Spring Boot process without a web server: RabbitMQ consumer, outbox dispatcher and Cash CLIs. |
 | `flowforge-infra-sqlserver` | Optional SQL Server adapters, built only with `-Psqlserver`. |
-| `frontend` | React dashboard and user administration interface. |
+| `frontend` | React dashboard: React Router views over a typed API client. |
 
 See [architecture](docs/architecture.md) and [PostgreSQL setup](docs/postgresql/README.md).
 

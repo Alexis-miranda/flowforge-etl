@@ -3,43 +3,16 @@ import { AlertCircle, CheckCircle2, Clock3, Database, FileSearch, FileText, Load
 import { Status } from '../../components/Status';
 import type { Run } from './types';
 import { useApp } from '../../app/AppProvider';
-import { useAuth } from '../../auth/AuthProvider';
+import { Link } from 'react-router-dom';
+import { isAbort } from '../../api/client';
+import { executionsApi } from '../../api/endpoints';
+import type { CashRecord, PersistedStep } from '../../api/types';
 import './ExecutionFlow.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
+type RejectedCashRow = CashRecord;
+type PersistedCashRow = CashRecord;
 
-type PersistedStep = {
-  stepId: string;
-  status: string;
-  startedAt?: string | number | null;
-  finishedAt?: string | number | null;
-  failureClassification?: string | null;
-  errorMessage?: string | null;
-  skipReason?: string | null;
-};
-
-type RejectedCashRow = {
-  sourceRowNumber: number;
-  accountCode?: string | null;
-  adjustmentId?: string | null;
-  currency?: string | null;
-  amount?: string | null;
-  rawRecord?: string | null;
-  rejectionReason: string;
-};
-
-type PersistedCashRow = {
-  sourceRowNumber: number;
-  accountCode?: string | null;
-  adjustmentId?: string | null;
-  currency?: string | null;
-  amount?: string | null;
-  rawRecord?: string | null;
-  processingStatus: string;
-  rejectionReason?: string | null;
-};
-
-type ExecutionDetailsProps = { run: Run; onClose: () => void };
+type ExecutionDetailsProps = { run: Run; onClose: () => void; resultsHref?: string };
 
 type NodeDefinition = { id: string; title: Record<'en' | 'es' | 'fr', string>; description: Record<'en' | 'es' | 'fr', string> };
 
@@ -107,7 +80,7 @@ function formatStepDate(value: string | number | null | undefined): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
-function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
+export function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
   if (language === 'en') return message;
   const words = copy[language];
   let translated = message;
@@ -130,6 +103,12 @@ function translateError(message: string, language: 'en' | 'es' | 'fr'): string {
   return translated;
 }
 
+/** Like translateError, but keeps the original text when no translation exists. */
+export function translateReason(message: string, language: 'en' | 'es' | 'fr'): string {
+  const translated = translateError(message, language);
+  return translated === copy[language].unknown ? message : translated;
+}
+
 function statusLabel(status: string, language: 'en' | 'es' | 'fr') {
   const words = copy[language];
   switch (status.toUpperCase()) {
@@ -143,9 +122,8 @@ function statusLabel(status: string, language: 'en' | 'es' | 'fr') {
   }
 }
 
-export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
+export function ExecutionDetails({ run, onClose, resultsHref }: ExecutionDetailsProps) {
   const { t, language } = useApp();
-  const { authorization } = useAuth();
   const words = copy[language];
   const [steps, setSteps] = useState<PersistedStep[]>([]);
   const [stepsState, setStepsState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -161,56 +139,37 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
     setSelectedNodeId(run.failedStepId || 'extract-cash');
     if ((run.totalRecords ?? 0) > 0) {
       setCashRowsState('loading');
-      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/cash-records`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
-        .then(response => {
-          if (!response.ok) throw new Error(`API responded ${response.status}`);
-          return response.json();
-        })
+      executionsApi.records(run.id, 'accepted', { signal: controller.signal })
         .then(payload => {
-          const records = Array.isArray(payload.records) ? payload.records as PersistedCashRow[] : [];
-          setAcceptedRows(records.filter(record => record.processingStatus === 'ACCEPTED'));
+          setAcceptedRows(payload.records.filter(record => record.processingStatus === 'ACCEPTED'));
           setCashRowsState('loaded');
         })
-        .catch(error => {
-          if (!(error instanceof Error) || error.name !== 'AbortError') setCashRowsState('error');
-        });
+        .catch(error => { if (!isAbort(error)) setCashRowsState('error'); });
     } else {
       setAcceptedRows([]);
       setCashRowsState('loaded');
     }
     if ((run.rejectedRecords ?? 0) > 0) {
       setRejectedRowsState('loading');
-      fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/rejected-records`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
-        .then(response => {
-          if (!response.ok) throw new Error(`API responded ${response.status}`);
-          return response.json();
-        })
+      executionsApi.records(run.id, 'rejected', { signal: controller.signal })
         .then(payload => {
-          setRejectedRows(Array.isArray(payload.records) ? payload.records : []);
+          setRejectedRows(payload.records);
           setRejectedRowsState('loaded');
         })
-        .catch(error => {
-          if (!(error instanceof Error) || error.name !== 'AbortError') setRejectedRowsState('error');
-        });
+        .catch(error => { if (!isAbort(error)) setRejectedRowsState('error'); });
     } else {
       setRejectedRows([]);
       setRejectedRowsState('loaded');
     }
 
-    fetch(`${API_BASE}/api/executions/${encodeURIComponent(run.id)}/steps`, { signal: controller.signal, headers: authorization ? { Authorization: authorization } : {} })
-      .then(response => {
-        if (!response.ok) throw new Error(`API responded ${response.status}`);
-        return response.json();
-      })
+    executionsApi.steps(run.id, { signal: controller.signal })
       .then(payload => {
-        setSteps(Array.isArray(payload.steps) ? payload.steps : []);
+        setSteps(payload.steps);
         setStepsState('loaded');
       })
-      .catch(error => {
-        if (!(error instanceof Error) || error.name !== 'AbortError') setStepsState('error');
-      });
+      .catch(error => { if (!isAbort(error)) setStepsState('error'); });
     return () => controller.abort();
-  }, [authorization, run.id, run.failedStepId, run.rejectedRecords, run.totalRecords]);
+  }, [run.id, run.failedStepId, run.rejectedRecords, run.totalRecords, run.status]);
 
   const nodeStates = useMemo(() => PIPELINE_NODES.map((node, index) => {
     const persisted = steps.find(step => step.stepId === node.id);
@@ -246,7 +205,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
     <section className="execution-flow-modal" role="dialog" aria-modal="true" aria-label={t('executionDetail')} onClick={event => event.stopPropagation()}>
       <header className="execution-flow-header">
         <div><div className="eyebrow">{t('executionDetail')}</div><h2>{run.pipeline}</h2><p className="execution-flow-id">{run.id}</p></div>
-        <div className="execution-flow-header-actions"><Status status={run.status}/><button className="close-detail" onClick={onClose} aria-label={t('close')}><X size={17}/></button></div>
+        <div className="execution-flow-header-actions">{resultsHref && <Link className="secondary" to={resultsHref}>{language === 'es' ? 'Resultados y errores' : language === 'fr' ? 'Résultats et erreurs' : 'Results and errors'}</Link>}<Status status={run.status}/><button className="close-detail" onClick={onClose} aria-label={t('close')}><X size={17}/></button></div>
       </header>
       <div className="execution-flow-meta">
         <div><small>{words.file}</small><b><FileText size={14}/>{run.sourceFile || '—'}</b></div>
@@ -314,7 +273,7 @@ export function ExecutionDetails({ run, onClose }: ExecutionDetailsProps) {
                       <span>{words.account}: {record.accountCode || '—'}</span>
                       <span>{words.adjustment}: {record.adjustmentId || '—'}</span>
                       <span>{record.currency || '—'} · {record.amount || '—'}</span>
-                      <strong>{translateError(record.rejectionReason, language)}</strong>
+                      <strong>{translateError(record.rejectionReason ?? '', language)}</strong>
                       {record.rawRecord && <details><summary>{words.rawRow}</summary><code>{record.rawRecord}</code></details>}
                     </div>)}
                   </details>

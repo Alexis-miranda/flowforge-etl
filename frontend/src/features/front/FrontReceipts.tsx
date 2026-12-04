@@ -1,24 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Download, Eye, FileCheck2, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import type { Language } from '../../app/AppProvider';
+import { frontApi } from '../../api/endpoints';
+import type { Receipt as ApiReceipt } from '../../api/types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
+type Receipt = ApiReceipt;
 
-type Receipt = {
-  acknowledgementId: string;
-  sourceFile: string;
-  backOfficeCode: string;
-  outputFileName: string;
-  payloadSha256: string;
-  status: 'ACCEPTED' | 'REJECTED' | string;
-  recordCount: number;
-  acceptedCount: number;
-  rejectedCount: number;
-  rejectionReason: string | null;
-  receivedAt: string;
-};
-
-type Props = { authorization: string; language: Language; canReceive: boolean };
+type Props = { language: Language; canReceive: boolean };
 
 const copy = {
   es: {
@@ -70,16 +58,7 @@ function dateLabel(value: string, language: Language) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(language === 'es' ? 'es-ES' : language === 'fr' ? 'fr-FR' : 'en-GB');
 }
 
-async function responseError(response: Response, fallback: string) {
-  try {
-    const body = await response.json() as { detail?: string; message?: string; error?: string };
-    return body.detail || body.message || body.error || fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function FrontReceipts({ authorization, language, canReceive }: Props) {
+export function FrontReceipts({ language, canReceive }: Props) {
   const t = copy[language];
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,17 +77,13 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/api/front/receipts?limit=100`, {
-        headers: { Authorization: authorization }, cache: 'no-store',
-      });
-      if (!response.ok) throw new Error(await responseError(response, t.error));
-      setReceipts(await response.json() as Receipt[]);
+      setReceipts(await frontApi.list());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.error);
     } finally {
       setLoading(false);
     }
-  }, [authorization, t.error]);
+  }, [t.error]);
 
   useEffect(() => { void loadReceipts(); }, [loadReceipts]);
 
@@ -122,13 +97,7 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
     }
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/front/receipts`, {
-        method: 'POST',
-        headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sourceFile: sourceFile.trim() }),
-      });
-      if (!response.ok) throw new Error(await responseError(response, t.error));
-      const receipt = await response.json() as Receipt;
+      const receipt = await frontApi.receive(sourceFile.trim());
       setNotice(`${t.success} · ${receipt.status} · ${receipt.acknowledgementId}`);
       setSourceFile('');
       await loadReceipts();
@@ -154,12 +123,7 @@ export function FrontReceipts({ authorization, language, canReceive }: Props) {
     setError('');
     setDownloadingId(receipt.acknowledgementId);
     try {
-      const response = await fetch(
-        `${API_BASE}/api/front/receipts/${encodeURIComponent(receipt.acknowledgementId)}/file`,
-        { headers: { Authorization: authorization }, cache: 'no-store' },
-      );
-      if (!response.ok) throw new Error(await responseError(response, t.downloadError));
-      const blob = await response.blob();
+      const blob = await frontApi.file(receipt.acknowledgementId);
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;

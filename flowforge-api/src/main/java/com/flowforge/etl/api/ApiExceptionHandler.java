@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,9 +17,6 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 /**
  * Turns failures into RFC 9457 problem details ({@code application/problem+json}) without
  * exposing stack traces or internal messages.
- *
- * <p>Each problem also carries an {@code error} property with the same text as
- * {@code detail}, for clients written against the earlier {@code {"error": ...}} body.</p>
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -51,13 +49,17 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception exception) {
+        // Spring MVC's own client errors (unknown route, unsupported method or media type)
+        // already know their status; without this they would surface as 500.
+        if (exception instanceof ErrorResponse response && response.getStatusCode().is4xxClientError()) {
+            String detail = response.getBody().getDetail();
+            return problem(response.getStatusCode(), detail == null ? "Request could not be completed" : detail);
+        }
         LOG.error("Unhandled API failure", exception);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
     static ProblemDetail problem(HttpStatusCode status, String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setProperty("error", detail);
-        return problem;
+        return ProblemDetail.forStatusAndDetail(status, detail);
     }
 }

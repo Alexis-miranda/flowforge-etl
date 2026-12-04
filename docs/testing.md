@@ -10,7 +10,7 @@ The Maven multi-module build contains unit and integration tests across the core
 
 - PostgreSQL 17 verification: Flyway migrations are applied twice (the second run must be a no-op), then `mvn clean verify` runs every module, including the architecture tests.
 - Java 21 Maven verification with `-Psqlserver` against disposable SQL Server and RabbitMQ services, on manual dispatch only (SQL Server is an optional adapter). PostgreSQL tests in that job use Testcontainers.
-- A frontend Node.js 20 production build.
+- Frontend Vitest tests and a Node.js 20 production build.
 
 ### Architecture and characterization tests
 
@@ -20,23 +20,35 @@ The Maven multi-module build contains unit and integration tests across the core
 
 PostgreSQL integration tests use `PostgresTestDatabase` (flowforge-infra-postgres test jar): the `FLOWFORGE_DB_*` database when those variables are set, otherwise a `postgres:17-alpine` Testcontainers container migrated with Flyway when Docker is available, otherwise they are skipped. Other infrastructure-dependent tests require their corresponding service configuration. Optional SFTP integration tests require a separately configured SFTP test server.
 
-### API security tests
+### API tests
 
-`flowforge-api/src/test/java/com/flowforge/etl/api/ApiSecurityTest.java` includes MVC security tests for:
+- `ApiSecurityTest` (flowforge-api): the authorization matrix. Each row is an endpoint and the status anonymous, VIEWER and ADMIN must get (401/403/2xx), run against the real `SecurityConfiguration` with use cases mocked. It also covers Problem Detail errors (400, 404, 405) and CORS preflights.
+- `UserAdministrationServiceIntegrationTest`: user rules on PostgreSQL inside a rolled-back transaction: BCrypt storage, duplicate username (409), password and role validation, and refusing to disable or demote the last enabled ADMIN.
+- `CsvUploadServiceTest`: file-name and size checks (400/413), stored file and queued request, and deletion of the stored file when queuing fails.
+- `PostgresExecutionQueryRepositoryIntegrationTest` (flowforge-infra-postgres): history paging and filters, statistics and backlog over the outbox and execution tables.
 
-- Unauthenticated execution-history access is rejected (401).
-- VIEWER can read execution history.
-- VIEWER cannot submit an execution (403).
-- VIEWER cannot upload a CSV (403).
-- VIEWER cannot list or create users (403).
-- ADMIN can list and create users.
-- ADMIN can read execution history.
+The MVC tests use mocked principals; real authentication against the PostgreSQL user table is covered by the manual run below.
 
-These are controller/security-slice tests using mocked authenticated principals. They verify role enforcement at the MVC boundary; they are not a substitute for end-to-end authentication against a real PostgreSQL user table.
+### Frontend
 
-## Local verification recorded during development
+`npm test` in `frontend` runs Vitest (jsdom + Testing Library): the API client, the `useApiResource` hook, status mapping, history filters and CSV export, and whole-app tests that render a route with `fetch` mocked (sign-in, VIEWER restrictions, filters, execution detail, results, password and role changes, API unreachable). See [frontend.md](frontend.md#tests).
 
-The following results were reported from the developer's local environment:
+## Verification of the architecture refactor (2026-12-04)
+
+Run on the development branch with PostgreSQL 16 locally and RabbitMQ 4.1 in Docker:
+
+- `mvn clean verify` (default profile): 420 tests, 0 failures, 1 skipped (the SFTP test, which needs an SFTP server).
+- `npm test`: 35 tests passing; `npm run build` succeeds.
+- Packaged API and worker jars against an empty database, driven from the dashboard in Chromium:
+  - Upload of the golden input `flowforge-cash/src/test/resources/golden/cash/input.csv` ended `PARTIAL_SUCCESS` with 12 records, 5 accepted and 7 rejected; the rejected rows and their reasons appeared on the results page.
+  - The published FRONT file was byte-identical to `expected-front.csv` (SHA-256 `65932ea77693911a8682a3a61ddc5a0dd23710917c7e4342f385909d050b3a8e`).
+  - Uploading the same file name again ended `FAILED` with "Cash file has already been loaded".
+  - ADMIN and VIEWER signed in; VIEWER did not see Users or Sources and got a notice on `/users`.
+- Command line against the same API: a disabled user's credentials returned 401 on `/api/auth/me`; disabling the last enabled ADMIN returned 409.
+
+## Earlier local verification
+
+Reported from the developer's environment before the refactor:
 
 | Scenario | Input | Observed result |
 | --- | --- | --- |
@@ -46,36 +58,16 @@ The following results were reported from the developer's local environment:
 | Header-only CSV | Header with no data rows | Extraction failed; no normal Cash load completed. |
 | Invalid/missing header | CSV without a valid required header | Extraction failed. |
 
-Additional local verification reported:
-
-- `mvn -pl flowforge-api -am clean verify` completed with `BUILD SUCCESS` after the Spring Boot 4.2.0 and Spring Security test updates.
-- The API started with Spring Boot 4.2.0 and connected to local PostgreSQL after RabbitMQ was started.
-- Unauthenticated `GET /api/executions` returned HTTP 401.
-- The initial ADMIN account existed in PostgreSQL and an authenticated dashboard login was completed.
-- An additional user was created successfully through the dashboard user-management screen.
-
-These are developer-reported local results, not independently reproducible CI artifacts attached to this document.
-
 ## CI evidence and limits
 
-The Maven workflow is configured for SQL Server/RabbitMQ verification, PostgreSQL verification and frontend compilation. A prior workflow run (#46255200779) passed before the final Spring Boot 4.2.0 upgrade. That earlier result must not be treated as proof that the latest branch head passed.
+Check the GitHub Actions run for the exact commit before merging; a green run on an earlier commit is not evidence for a later one.
 
-At the time this document was written, a successful workflow run for the current PR #47 head was not independently confirmed. Check the latest Actions checks on the exact commit before merging.
+## Still to validate
 
-## Remaining validation checklist
-
-- [ ] Run full root-level `mvn --batch-mode clean verify` on the current branch head.
-- [ ] Run `npm run build` from `frontend` on the current branch head.
-- [ ] Exercise ADMIN and VIEWER logins in the browser.
-- [ ] Verify VIEWER can read executions, steps, accepted Cash records and rejected records.
-- [ ] Verify VIEWER is denied CSV upload, execution submission and user administration.
-- [ ] Verify ADMIN can create both roles and enable/disable accounts.
-- [ ] Verify the API rejects disabling the last enabled ADMIN.
-- [ ] Verify a disabled user's credentials no longer authenticate.
-- [ ] Run command-line checks for 401, 403, 202, validation errors and user-management responses.
-- [ ] Run a complete dashboard upload → outbox → RabbitMQ → worker → PostgreSQL → dashboard scenario and record the execution ID and output artifact hash.
-- [ ] Exercise worker restart, retry, lease expiry and dead-letter behavior with controlled test data.
-- [ ] Review the current CI run after the Spring Boot 4.2.0 upgrade.
+- [ ] Exercise worker restart, retry exhaustion, lease expiry and dead-letter routing with controlled test data against real RabbitMQ (the interrupted-execution path is covered by unit tests only).
+- [ ] Run the `-Psqlserver` profile against a real SQL Server (manual CI job).
+- [ ] Run the SFTP integration test against an SFTP server.
+- [ ] Load test: large CSVs and many concurrent uploads.
 
 ## Test-data safety
 

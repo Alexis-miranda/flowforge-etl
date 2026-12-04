@@ -20,14 +20,23 @@ This is not a production-certified release. The roadmap below distinguishes deli
 - [x] Local test scenarios for mixed, valid, invalid, header-only and malformed-header CSV inputs.
 - [x] Maven backend verification completed locally on the active development branch; see [testing evidence](testing.md).
 
-## Next: complete MVP validation
+## Delivered by the architecture refactor (F0–F7)
 
-- [ ] Complete UI role matrix: ADMIN and VIEWER login, read permissions, upload/submit restrictions, user creation and account enable/disable.
-- [ ] Verify the last-enabled-ADMIN protection and document the frontend-only self-disable guard.
-- [ ] Run authenticated API checks from the command line for 401, 403, 2xx and validation/error cases.
-- [ ] Run a complete UI-to-worker-to-database end-to-end scenario using synthetic data and record execution IDs/results.
-- [ ] Confirm current GitHub Actions checks on the exact PR head after the Spring Boot 4.2.0 upgrade.
-- [ ] Review and resolve open documentation/security PR overlap before merging.
+- [x] Module boundaries enforced by ArchUnit and Maven Enforcer; no frozen rules; Cash-free engine.
+- [x] Application layer (pure JDK) with use cases for processing, dispatch, queries and submission.
+- [x] PostgreSQL adapters in their own module; SQL Server isolated behind the `-Psqlserver` profile.
+- [x] Spring Boot worker with outbox dispatcher, atomic outbox claiming (`SKIP LOCKED`) and graceful shutdown; the API no longer talks to RabbitMQ.
+- [x] Interrupted executions are closed as `FAILED` with an explanatory reason instead of looping.
+- [x] API by use cases: paged history, statistics, pipeline catalogue, system info, Problem Details, role and password changes; authorization matrix tested.
+- [x] Dashboard with a URL per view, typed API client, results and errors page, history filters, and Vitest tests.
+- [x] Full UI → outbox → RabbitMQ → worker → PostgreSQL → dashboard run recorded with output hash; see [testing evidence](testing.md).
+
+## Next: reliability and validation
+
+- [ ] Minimal resumption of interrupted executions: needs per-step idempotent Cash loading (today an interrupted run is closed `FAILED` and needs manual reconciliation).
+- [ ] Exercise worker crash, retry exhaustion, lease expiry and dead-letter routing against real RabbitMQ.
+- [ ] Dead-letter inspection and controlled replay tooling.
+- [ ] Record a terminal outcome when a request is dead-lettered before its execution starts (today it can stay `DISPATCHED`).
 
 ## Before any public or shared deployment
 
@@ -37,8 +46,6 @@ This is not a production-certified release. The roadmap below distinguishes deli
 - [ ] Prohibit or safely handle direct API self-disable for the currently authenticated administrator.
 - [ ] Add health/readiness endpoints, structured logs, metrics, tracing, alerting and operational runbooks.
 - [ ] Add backup/restore procedures and test recovery.
-- [ ] Add atomic outbox claiming/leases before running multiple API instances.
-- [ ] Add durable consumer outcome/DLQ inspection and controlled replay tooling.
 - [ ] Validate lease fencing at every external side-effect boundary and test worker crash/restart scenarios.
 - [ ] Define deployment topology, resource limits, network policies and database least-privilege permissions.
 - [ ] Add deployed end-to-end tests and security testing with synthetic data.

@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { RefreshCw, ShieldCheck, UserPlus, UserRound, UserX } from 'lucide-react';
 import type { Language } from '../../app/AppProvider';
+import { usersApi } from '../../api/endpoints';
+import type { Role, UserAccount } from '../../api/types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
-
-type ManagedUser = {
-  username: string;
-  role: 'ADMIN' | 'VIEWER';
-  enabled: boolean;
-  createdAt: string;
-};
+type ManagedUser = UserAccount;
 
 type Props = {
-  authorization: string;
   currentUsername: string;
   language: Language;
 };
@@ -29,7 +23,7 @@ const copy = {
     loading: 'Cargando usuarios…', empty: 'Todavía no hay usuarios.',
     minPassword: 'La contraseña debe tener al menos 12 caracteres.',
     usernameRule: 'Usa entre 3 y 100 caracteres: letras, números, punto, guion o guion bajo.',
-    self: 'No puedes desactivar tu propia cuenta.',
+    self: 'No puedes desactivar tu propia cuenta.', selfRole: 'No puedes cambiar tu propio rol.',
     lastAdmin: 'No se puede desactivar el último administrador activo.',
     genericError: 'No se pudo completar la operación.', refresh: 'Actualizar',
     protected: 'Esta sección solo está disponible para administradores.',
@@ -46,7 +40,7 @@ const copy = {
     loading: 'Loading users…', empty: 'No users yet.',
     minPassword: 'Password must contain at least 12 characters.',
     usernameRule: 'Use 3-100 characters: letters, numbers, dot, hyphen or underscore.',
-    self: 'You cannot disable your own account.',
+    self: 'You cannot disable your own account.', selfRole: 'You cannot change your own role.',
     lastAdmin: 'The last enabled administrator cannot be disabled.',
     genericError: 'The operation could not be completed.', refresh: 'Refresh',
     protected: 'This section is only available to administrators.',
@@ -63,7 +57,7 @@ const copy = {
     loading: 'Chargement des utilisateurs…', empty: 'Aucun utilisateur.',
     minPassword: 'Le mot de passe doit contenir au moins 12 caractères.',
     usernameRule: 'Utilisez 3 à 100 caractères : lettres, chiffres, point, tiret ou souligné.',
-    self: 'Vous ne pouvez pas désactiver votre propre compte.',
+    self: 'Vous ne pouvez pas désactiver votre propre compte.', selfRole: 'Vous ne pouvez pas changer votre propre rôle.',
     lastAdmin: 'Le dernier administrateur actif ne peut pas être désactivé.',
     genericError: "L’opération n’a pas pu être effectuée.", refresh: 'Actualiser',
     protected: 'Cette section est réservée aux administrateurs.',
@@ -71,16 +65,7 @@ const copy = {
   },
 } as const;
 
-async function responseError(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = await response.json() as { detail?: string; message?: string; error?: string };
-    return body.detail || body.message || body.error || fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function UserManagement({ authorization, currentUsername, language }: Props) {
+export function UserManagement({ currentUsername, language }: Props) {
   const t = copy[language];
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,23 +74,19 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
   const [notice, setNotice] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'ADMIN' | 'VIEWER'>('VIEWER');
+  const [role, setRole] = useState<Role>('VIEWER');
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/api/users`, {
-        headers: { Authorization: authorization }, cache: 'no-store',
-      });
-      if (!response.ok) throw new Error(await responseError(response, t.genericError));
-      setUsers(await response.json() as ManagedUser[]);
+      setUsers(await usersApi.list());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.genericError);
     } finally {
       setLoading(false);
     }
-  }, [authorization, t.genericError]);
+  }, [t.genericError]);
 
   useEffect(() => { void loadUsers(); }, [loadUsers]);
 
@@ -116,12 +97,7 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     if (password.length < 12) { setError(t.minPassword); return; }
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/users`, {
-        method: 'POST',
-        headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password, role }),
-      });
-      if (!response.ok) throw new Error(await responseError(response, t.genericError));
+      await usersApi.create(username.trim(), password, role);
       setNotice(`${username.trim()} · ${role}`);
       setUsername('');
       setPassword('');
@@ -140,13 +116,24 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
     if (user.username === currentUsername && user.enabled) { setError(t.self); return; }
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/users/${encodeURIComponent(user.username)}/enabled`, {
-        method: 'PATCH',
-        headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: !user.enabled }),
-      });
-      if (!response.ok) throw new Error(await responseError(response, t.genericError));
+      await usersApi.setEnabled(user.username, !user.enabled);
       setNotice(`${user.username}: ${!user.enabled ? t.active : t.disabled}`);
+      await loadUsers();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : t.genericError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeRole = async (user: ManagedUser, nextRole: Role) => {
+    setError('');
+    setNotice('');
+    if (user.username === currentUsername) { setError(t.selfRole); return; }
+    setBusy(true);
+    try {
+      await usersApi.setRole(user.username, nextRole);
+      setNotice(`${user.username}: ${nextRole}`);
       await loadUsers();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.genericError);
@@ -182,7 +169,12 @@ export function UserManagement({ authorization, currentUsername, language }: Pro
           <div className="user-table-wrap"><table className="user-table"><thead><tr><th>{t.account}</th><th>{t.role}</th><th>{t.state}</th><th>{t.created}</th><th>{t.actions}</th></tr></thead>
             <tbody>{users.map(user => <tr key={user.username}>
               <td><span className="managed-user-name"><UserRound size={14}/>{user.username}{user.username === currentUsername && <small>YOU</small>}</span></td>
-              <td><span className={`role-pill role-${user.role.toLowerCase()}`}>{user.role}</span></td>
+              <td>{user.username === currentUsername
+                ? <span className={`role-pill role-${user.role.toLowerCase()}`}>{user.role}</span>
+                : <select className="role-select" aria-label={`${t.role} ${user.username}`} value={user.role} disabled={busy}
+                    onChange={event => void changeRole(user, event.target.value as Role)}>
+                    <option value="VIEWER">VIEWER</option><option value="ADMIN">ADMIN</option>
+                  </select>}</td>
               <td><span className={`user-state ${user.enabled ? 'enabled' : 'disabled'}`}>{user.enabled ? t.active : t.disabled}</span></td>
               <td>{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</td>
               <td><button className="user-toggle" disabled={busy || (user.username === currentUsername && user.enabled)} onClick={() => void toggleUser(user)} title={user.username === currentUsername && user.enabled ? t.self : undefined}>{user.enabled ? <UserX size={13}/> : <UserRound size={13}/>}{user.enabled ? t.disable : t.enable}</button></td>

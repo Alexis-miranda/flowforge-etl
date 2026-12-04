@@ -1,26 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Database, Plus, RefreshCw, ToggleLeft, ToggleRight } from 'lucide-react';
 import type { Language } from '../../app/AppProvider';
+import { sourcesApi } from '../../api/endpoints';
+import type { Source as ApiSource } from '../../api/types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
-
-type Source = {
-  sourceCode: string;
-  displayName: string;
-  countryCode: string;
-  functionalArea: string;
-  formatCode: string;
-  fileExtension: string;
-  delimiter: string;
-  hasHeader: boolean;
-  enabled: boolean;
-  createdAt?: string;
-};
+type Source = ApiSource;
 
 type Props = {
-  authorization: string;
   language: Language;
-  onChanged: () => void;
 };
 
 const copy = {
@@ -68,16 +55,7 @@ const copy = {
   },
 } as const;
 
-async function errorMessage(response: Response, fallback: string) {
-  try {
-    const body = await response.json() as { detail?: string; message?: string; error?: string };
-    return body.detail || body.message || body.error || fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function SourceManagement({ authorization, language, onChanged }: Props) {
+export function SourceManagement({ language }: Props) {
   const t = copy[language];
   const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,17 +73,13 @@ export function SourceManagement({ authorization, language, onChanged }: Props) 
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`${API_BASE}/api/sources`, {
-        headers: { Authorization: authorization }, cache: 'no-store',
-      });
-      if (!response.ok) throw new Error(await errorMessage(response, t.error));
-      setSources(await response.json() as Source[]);
+      setSources(await sourcesApi.list());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.error);
     } finally {
       setLoading(false);
     }
-  }, [authorization, t.error]);
+  }, [t.error]);
 
   useEffect(() => { void loadSources(); }, [loadSources]);
 
@@ -119,10 +93,7 @@ export function SourceManagement({ authorization, language, onChanged }: Props) 
     }
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/sources`, {
-        method: 'POST',
-        headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await sourcesApi.create({
           sourceCode: sourceCode.trim().toUpperCase(),
           displayName: displayName.trim(),
           countryCode: countryCode.trim().toUpperCase(),
@@ -131,15 +102,12 @@ export function SourceManagement({ authorization, language, onChanged }: Props) 
           fileExtension: '.csv',
           delimiter,
           hasHeader,
-        }),
       });
-      if (!response.ok) throw new Error(await errorMessage(response, t.error));
       setNotice(`${sourceCode.trim().toUpperCase()} · ${displayName.trim()}`);
       setSourceCode('');
       setDisplayName('');
       setCountryCode('');
       await loadSources();
-      onChanged();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.error);
     } finally {
@@ -152,14 +120,8 @@ export function SourceManagement({ authorization, language, onChanged }: Props) 
     setNotice('');
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/sources/${encodeURIComponent(source.sourceCode)}/enabled`, {
-        method: 'PATCH',
-        headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: !source.enabled }),
-      });
-      if (!response.ok) throw new Error(await errorMessage(response, t.error));
+      await sourcesApi.setEnabled(source.sourceCode, !source.enabled);
       await loadSources();
-      onChanged();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t.error);
     } finally {

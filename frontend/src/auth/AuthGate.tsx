@@ -2,8 +2,8 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { authorization } = useAuth();
-  if (!authorization) return <LoginScreen />;
+  const { username } = useAuth();
+  if (!username) return <LoginScreen />;
   return <>{children}</>;
 }
 

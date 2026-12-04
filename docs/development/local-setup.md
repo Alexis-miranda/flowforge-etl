@@ -119,13 +119,17 @@ npm run dev
 
 Open the Vite URL (normally `http://localhost:5173`). The dashboard API base defaults to `http://127.0.0.1:8080`; override it with `VITE_API_BASE_URL` before starting Vite if required.
 
-Sign in with an enabled ADMIN or VIEWER account. Authentication is held in browser memory; refreshing the page requires signing in again. ADMIN sees the user-management section and can create ADMIN/VIEWER users. VIEWER is read-only.
+Sign in with an enabled ADMIN or VIEWER account. Authentication is held in browser memory; refreshing the page requires signing in again. Every view has its own URL (`/executions/{id}`, `/history?status=FAILED`, …). ADMIN also sees Sources and Users and can upload CSV files; VIEWER is read-only and can change their own password under Settings.
 
-Build the frontend:
+Test and build the frontend:
 
 ```bash
+npm test          # Vitest, once
+npm run test:watch
 npm run build
 ```
+
+How the frontend is organised is described in [frontend.md](../frontend.md).
 
 ## Local CSV upload and filesystem boundary
 
