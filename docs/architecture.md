@@ -22,7 +22,7 @@ PostgreSQL is the database of every process. SQL Server adapters remain in the o
 ## End-to-end request flow
 
 1. An ADMIN signs in to the dashboard using HTTP Basic credentials.
-2. The dashboard uploads a CSV to `POST /api/uploads` or submits a request to `POST /api/executions`.
+2. The dashboard uploads a CSV to `POST /api/uploads`; the API stores it and calls the `SubmitExecution` use case.
 3. The API validates the request. For uploads, it writes the CSV to `FLOWFORGE_UPLOAD_DIR` and submits the resulting path.
 4. The API stores the execution request and an outbox message in PostgreSQL.
 5. The worker's outbox dispatcher claims pending messages and publishes them to RabbitMQ.
@@ -55,7 +55,7 @@ The recovery CLI retries pending local output deliveries using persisted deliver
 | `flowforge-infra-sqlserver` | Optional SQL Server adapters (engine, outbox, lease, Cash), built only with `-Psqlserver`. |
 | `flowforge-application` | Use cases around the engine, pure JDK: execution request contract, request codec port, outbox port and dispatcher, lease-protected request processing. |
 | `flowforge-infra-rabbitmq` | RabbitMQ publisher and consumer, retry policy and the JSON implementation of the request codec. |
-| `flowforge-api` | Spring Boot MVC endpoints, HTTP Basic security, role authorization, user administration, upload and execution query/submission. Writes requests to the outbox only. |
+| `flowforge-api` | Thin Spring MVC controllers over application use cases (`SearchExecutions`, `GetExecutionStatistics`, `ListPipelines`, `SubmitExecution`), HTTP Basic security, role authorization, user administration, CSV upload, system info. Writes requests to the outbox only. |
 | `flowforge-architecture-tests` | Test-only module with executable module-boundary rules (ArchUnit). |
 | `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
 
@@ -122,6 +122,12 @@ This is a local-development baseline. HTTP Basic must not be exposed over plain 
 - Apache Commons CSV for CSV parsing.
 - React 18, TypeScript 5 and Vite for the dashboard.
 - JUnit 5 and Mockito for automated tests.
+
+## API layer
+
+Each controller translates HTTP to one use case and back. Queries that list or aggregate executions (`ExecutionQueryRepository`) are answered by a single SQL query in `PostgresExecutionQueryRepository`, which merges the outbox (requests not started yet: `QUEUED`/`DISPATCHED`) with the execution table, so history pages and statistics do not issue one query per row. Pipelines are described by `PipelineDescriptor` beans (the Cash one lives in `flowforge-cash`); `SubmitExecution` rejects an unknown pipeline type or a missing required parameter before anything is queued. Errors are returned as Problem Details by `ApiExceptionHandler`, which never exposes exception messages of unexpected failures.
+
+User accounts stay in the API module with `JdbcTemplate`: they exist only to authenticate API callers and have no use outside it.
 
 ## Architecture decisions and known boundaries
 

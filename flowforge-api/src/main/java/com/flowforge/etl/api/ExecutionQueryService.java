@@ -10,13 +10,15 @@ import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
 import com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Reads execution lifecycle state from SQL-backed execution and request repositories. */
+/**
+ * Reads one execution in detail: its status, steps and retained Cash records. History and
+ * statistics are served by the {@code SearchExecutions} and {@code GetExecutionStatistics} use cases.
+ */
 public final class ExecutionQueryService {
 
     private final PipelineExecutionRepository executions;
@@ -47,26 +49,6 @@ public final class ExecutionQueryService {
         }
 
         return request.map(ExecutionQueryService::queuedStatus);
-    }
-
-    /**
-     * Returns the latest accepted requests, including requests still waiting
-     * for RabbitMQ dispatch or worker execution.
-     */
-    public List<ExecutionStatus> findRecent(int limit) {
-        if (limit < 1 || limit > 100) {
-            throw new IllegalArgumentException("Limit must be between 1 and 100");
-        }
-
-        List<ExecutionStatus> recent = new ArrayList<>();
-        for (PipelineExecutionRequestStatus request : requests.findRecentRequests(limit)) {
-            Optional<PipelineExecutionSnapshot> snapshot =
-                    executions.findSnapshotByExecutionId(request.executionId().toString());
-            recent.add(snapshot
-                    .map(value -> toStatus(request.executionId(), value, request.requestedAt(), request.sourceFile()))
-                    .orElseGet(() -> queuedStatus(request)));
-        }
-        return List.copyOf(recent);
     }
 
     public Optional<ExecutionSteps> findSteps(UUID executionId) {

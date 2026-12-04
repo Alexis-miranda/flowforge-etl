@@ -1,96 +1,77 @@
 package com.flowforge.etl.api;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * User administration. Every endpoint is ADMIN-only (see SecurityConfiguration) except
+ * changing a password, which a user may also do for their own account.
+ */
 @RestController
 @RequestMapping("/api/users")
 public class UserAdministrationController {
 
-    private final JdbcTemplate jdbc;
-    private final PasswordEncoder passwordEncoder;
+    private final UserAdministrationService users;
 
-    public UserAdministrationController(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
-        this.jdbc = jdbc;
-        this.passwordEncoder = passwordEncoder;
+    public UserAdministrationController(UserAdministrationService users) {
+        this.users = users;
     }
 
     @GetMapping
-    public List<Map<String, Object>> listUsers() {
-        return jdbc.query("""
-                SELECT username, role, enabled, created_at
-                FROM flowforge_app_user
-                ORDER BY username
-                """, (rs, row) -> Map.of(
-                "username", rs.getString("username"),
-                "role", rs.getString("role"),
-                "enabled", rs.getBoolean("enabled"),
-                "createdAt", rs.getTimestamp("created_at").toInstant()));
+    public List<UserAdministrationService.UserAccount> list() {
+        return users.list();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, String> createUser(@RequestBody CreateUserRequest request) {
-        if (request == null || request.username() == null
-                || !request.username().matches("[A-Za-z0-9._-]{3,100}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Username must be 3-100 characters: letters, numbers, dot, underscore or hyphen");
-        }
-        if (request.password() == null || request.password().length() < 12) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Password must contain at least 12 characters");
-        }
-        if (!"ADMIN".equals(request.role()) && !"VIEWER".equals(request.role())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Role must be ADMIN or VIEWER");
-        }
-        try {
-            jdbc.update("""
-                    INSERT INTO flowforge_app_user (username, password_hash, role, enabled)
-                    VALUES (?, ?, ?, TRUE)
-                    """, request.username(), passwordEncoder.encode(request.password()), request.role());
-        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
-        }
-        return Map.of("username", request.username(), "role", request.role());
+    public UserAdministrationService.UserAccount create(@RequestBody CreateUserRequest request) {
+        return users.create(request.username(), request.password(), request.role());
     }
 
     @PatchMapping("/{username}/enabled")
-    public Map<String, Object> setEnabled(
+    public UserAdministrationService.UserAccount setEnabled(
             @PathVariable("username") String username, @RequestBody SetEnabledRequest request) {
-        if (request == null || request.enabled() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled is required");
+        if (request.enabled() == null) {
+            throw new IllegalArgumentException("enabled is required");
         }
-        if (!request.enabled()) {
-            Integer targetIsEnabledAdmin = jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM flowforge_app_user
-                    WHERE username = ? AND role = 'ADMIN' AND enabled = TRUE
-                    """, Integer.class, username);
-            Integer otherEnabledAdmins = jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM flowforge_app_user
-                    WHERE role = 'ADMIN' AND enabled = TRUE AND username <> ?
-                    """, Integer.class, username);
-            if (targetIsEnabledAdmin != null && targetIsEnabledAdmin > 0
-                    && (otherEnabledAdmins == null || otherEnabledAdmins == 0)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Cannot disable the last enabled ADMIN account");
-            }
+        return users.setEnabled(username, request.enabled());
+    }
+
+    @PatchMapping("/{username}")
+    public UserAdministrationService.UserAccount setRole(
+            @PathVariable("username") String username, @RequestBody SetRoleRequest request) {
+        return users.setRole(username, request.role());
+    }
+
+    @PutMapping("/{username}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(
+            @PathVariable("username") String username,
+            @RequestBody ChangePasswordRequest request,
+            Authentication authentication) {
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (!admin && !authentication.getName().equals(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only an ADMIN can change another user's password");
         }
-        int updated = jdbc.update(
-                "UPDATE flowforge_app_user SET enabled = ? WHERE username = ?",
-                request.enabled(), username);
-        if (updated == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        }
-        return Map.of("username", username, "enabled", request.enabled());
+        users.changePassword(username, request.password());
     }
 
     public record CreateUserRequest(String username, String password, String role) { }
     public record SetEnabledRequest(Boolean enabled) { }
+    public record SetRoleRequest(String role) { }
+    public record ChangePasswordRequest(String password) { }
 }

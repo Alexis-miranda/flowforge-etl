@@ -58,18 +58,18 @@ export default function Dashboard() {
   const refreshExecutions = async () => {
     if (!authorization) return;
     try {
-      const response = await fetch(`${API_BASE}/api/executions?limit=50`, {
+      const response = await fetch(`${API_BASE}/api/executions?size=50`, {
         headers: { Authorization: authorization }, cache: 'no-store'
       });
       if (!response.ok) throw new Error(`API responded ${response.status}`);
-      const payload = await response.json() as Array<{
+      const payload = await response.json() as { items: Array<{
         executionId: string; pipelineId: string; status: string;
         requestedAt?: string | number | null; startedAt?: string | null;
         finishedAt?: string | null; errorMessage?: string | null;
         sourceFile?: string | null; failedStepId?: string | null;
         totalRecords?: number; validRecords?: number; rejectedRecords?: number;
-      }>;
-      const actualRuns: Run[] = payload.map(item => ({
+      }> };
+      const actualRuns: Run[] = payload.items.map(item => ({
         id: item.executionId,
         pipeline: item.pipelineId,
         requestedAt: formatApiDate(item.requestedAt),
