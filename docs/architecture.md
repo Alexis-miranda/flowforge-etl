@@ -52,9 +52,21 @@ The recovery CLI retries pending local output deliveries using persisted deliver
 | `flowforge-cash` | Cash pipeline composition, validation, persistence, CLI, output recovery and RabbitMQ worker. |
 | `flowforge-messaging` | Execution request contract, JSON serialization, RabbitMQ publishing/consuming, retry policy, outbox dispatch and lease-protected request handling. |
 | `flowforge-api` | Spring Boot MVC endpoints, HTTP Basic security, role authorization, user administration, upload and execution query/submission. |
+| `flowforge-architecture-tests` | Test-only module with executable module-boundary rules (ArchUnit). |
 | `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
 
-The core engine is not coupled to the Cash business workflow. The Cash module composes generic pipeline primitives with Cash-specific steps and adapters.
+The Cash module composes generic pipeline primitives with Cash-specific steps and adapters. The engine is **not yet fully independent** of Cash: `PipelineExecutor` and `PipelineExecutionResult` still read Cash context keys and step ids, and the engine's repository contract exposes Cash record queries. Removing that coupling is phase F2 of the architecture refactor.
+
+### Enforced boundaries
+
+`flowforge-architecture-tests` turns the module boundaries into tests that run in every build:
+
+- `flowforge-core` depends only on the JDK and never on JDBC. Maven Enforcer additionally bans Spring, database drivers, RabbitMQ, Jackson, Flyway and SSHD from its dependency tree.
+- Only `flowforge-api` uses Spring and only it depends on `com.flowforge.etl.api`.
+- Messaging does not depend on connectors, Cash or the API; connectors do not depend on Cash or the API.
+- The SQL Server driver is only used by SQL Server adapters.
+
+Rules that the code does not satisfy yet are *frozen* with ArchUnit's `FreezingArchRule`: today's violations are recorded in `flowforge-architecture-tests/src/test/resources/archunit_store`, so only new violations fail. When a violation is fixed, ArchUnit removes it from the store; commit that change. The frozen rules are the Cash types and queries still in the engine, and SQL Server classes outside `sqlserver` packages. `CoreBusinessVocabularyTest` covers what ArchUnit cannot see: Cash string literals in engine sources, with a list of known files that may only shrink.
 
 ## Persistence model
 

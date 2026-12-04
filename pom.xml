@@ -19,6 +19,7 @@
         <module>flowforge-cash</module>
         <module>flowforge-messaging</module>
         <module>flowforge-api</module>
+        <module>flowforge-architecture-tests</module>
     </modules>
 
     <properties>

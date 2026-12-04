@@ -1,0 +1,5 @@
+#
+#Fri Dec 04 20:00:59 UTC 2026
+no\ classes\ that\ reside\ in\ a\ package\ 'com.flowforge.etl.core..'\ should\ depend\ on\ classes\ that\ have\ simple\ name\ containing\ 'Cash',\ because\ engine\ contracts\ must\ not\ expose\ Cash\ records\ or\ queries=831c19a1-d847-4fcd-8e8d-7e32f6a6ea31
+no\ classes\ that\ reside\ in\ a\ package\ 'com.flowforge.etl.core..'\ should\ have\ simple\ name\ containing\ 'Cash',\ because\ Cash\ is\ a\ business\ module\ built\ on\ the\ engine,\ not\ part\ of\ it=9fe6a93a-6e0f-4aaf-ba2a-5ede7f9fc529
+no\ classes\ that\ reside\ outside\ of\ package\ '..sqlserver..'\ should\ depend\ on\ classes\ that\ have\ simple\ name\ starting\ with\ 'SqlServer'\ or\ should\ have\ simple\ name\ starting\ with\ 'SqlServer',\ because\ the\ SQL\ Server\ alternative\ is\ moving\ to\ its\ own\ optional\ module=6ff0123a-5cbf-489d-ad0d-93f880b1206c
