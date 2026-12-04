@@ -18,12 +18,11 @@ The application does not load `.env` automatically. Export variables or source a
 
 Required database variables:
 
-- `FLOWFORGE_DB_PROVIDER=postgresql`
 - `FLOWFORGE_DB_JDBC_URL=jdbc:postgresql://localhost:5432/flowforge`
 - `FLOWFORGE_DB_USER`
 - `FLOWFORGE_DB_PASSWORD`
 
-Required messaging variable:
+Required messaging variable (worker only; the API does not connect to RabbitMQ):
 
 - `FLOWFORGE_RABBITMQ_URI`
 
@@ -53,7 +52,7 @@ Create the database:
 CREATE DATABASE flowforge;
 ```
 
-Apply the Flyway migrations (the API also applies them on startup):
+Apply the Flyway migrations (the API and the worker also apply them on startup):
 
 ```bash
 mvn -N flyway:migrate
@@ -102,11 +101,13 @@ cd /path/to/flowforge-etl
 set -a
 source .env
 set +a
-mvn -pl flowforge-cash org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
-  -Dexec.mainClass=com.flowforge.etl.cash.worker.CashPipelineWorker
+mvn -pl flowforge-worker -am -DskipTests package
+java -jar flowforge-worker/target/flowforge-worker-0.1.0-SNAPSHOT.jar
 ```
 
-The API and worker must use the same RabbitMQ queue and have access to the same input/output filesystem paths. The default queue is `flowforge.pipeline.requests`.
+The worker is a Spring Boot process without a web server. It consumes execution requests from RabbitMQ and also runs the outbox dispatcher, which publishes the requests the API records in PostgreSQL. Several workers can run at once: the outbox claim and the execution leases keep them from publishing or running the same request twice. Set `FLOWFORGE_DISPATCHER_ENABLED=false` on a worker that should only consume.
+
+The API and the worker must use the same database and have access to the same input/output filesystem paths. The default queue is `flowforge.pipeline.requests`.
 
 ## Run the dashboard
 
@@ -136,7 +137,9 @@ The API upload endpoint is ADMIN-protected and limited to 25 MiB. Uploaded files
 
 ## Cash CLI and recovery
 
-CLI entry point: `com.flowforge.etl.cash.cli.CashPipelineCli`.
+The command-line tools live in `flowforge-worker` and use the `FLOWFORGE_DB_*` variables to reach PostgreSQL.
+
+CLI entry point: `com.flowforge.etl.worker.cli.CashPipelineCli`.
 
 Arguments:
 
@@ -147,13 +150,14 @@ Arguments:
 Example:
 
 ```bash
-java com.flowforge.etl.cash.cli.CashPipelineCli \
-  cash-input.csv BNYM ./output accountCode,currency,amount cash-delivery-2026-11-21.csv
+mvn -pl flowforge-worker org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+  -Dexec.mainClass=com.flowforge.etl.worker.cli.CashPipelineCli \
+  -Dexec.args="cash-input.csv BNYM ./output accountCode,currency,amount cash-delivery-2026-11-21.csv"
 ```
 
 Use a unique `sourceFile` identifier for each distinct input batch; reusing an identifier already registered by load control is treated as a duplicate load.
 
-Recovery entry point: `com.flowforge.etl.cash.cli.CashOutputRecoveryCli`. It retries pending local output deliveries using persisted delivery state.
+Recovery entry point: `com.flowforge.etl.worker.cli.CashOutputRecoveryCli`. It retries pending local output deliveries using persisted delivery state in PostgreSQL. (Before this change it only worked against SQL Server.)
 
 ## Worker tuning
 
@@ -168,5 +172,10 @@ Recovery entry point: `com.flowforge.etl.cash.cli.CashOutputRecoveryCli`. It ret
 | `FLOWFORGE_WORKER_RETRY_CONFIRM_TIMEOUT_MILLIS` | `5000` |
 | `FLOWFORGE_RABBITMQ_RETRY_QUEUE` | `<main-queue>.retry` |
 | `FLOWFORGE_RABBITMQ_DEAD_LETTER_QUEUE` | `<main-queue>.dead` |
+| `FLOWFORGE_DISPATCHER_ENABLED` | `true` |
+| `FLOWFORGE_DISPATCH_BATCH_SIZE` | `50` |
+| `FLOWFORGE_DISPATCH_INTERVAL_MILLIS` | `1000` |
+| `FLOWFORGE_DISPATCH_CLAIM_SECONDS` | `60` |
+| `FLOWFORGE_DISPATCH_PUBLISH_CONFIRM_TIMEOUT_MILLIS` | `5000` |
 
 Retries use a bounded fixed delay, not exponential backoff. Inspect execution state and side effects before manually replaying a dead-lettered request.

@@ -16,22 +16,7 @@
     <packaging>jar</packaging>
 
     <name>FlowForge ETL Connectors</name>
-    <description>File, database, SFTP and messaging connectors for FlowForge ETL.</description>
-
-    <dependencyManagement>
-        <dependencies>
-            <!--
-              Flyway 12 (test scope here) uses Jackson 3, which needs jackson-annotations 2.21.
-              Annotations are backward compatible with the Jackson 2.18 databind used by messaging;
-              flowforge-api gets the same alignment from the Spring Boot BOM.
-            -->
-            <dependency>
-                <groupId>com.fasterxml.jackson.core</groupId>
-                <artifactId>jackson-annotations</artifactId>
-                <version>2.21</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
+    <description>File (CSV) and SFTP connectors for FlowForge ETL.</description>
     <dependencies>
         <dependency>
             <groupId>com.flowforge</groupId>
@@ -39,41 +24,14 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.flowforge</groupId>
-            <artifactId>flowforge-application</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.flowforge</groupId>
-            <artifactId>flowforge-infra-rabbitmq</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-csv</artifactId>
             <version>1.14.1</version>
         </dependency>
         <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <version>42.7.5</version>
-        </dependency>
-        <dependency>
-            <groupId>com.microsoft.sqlserver</groupId>
-            <artifactId>mssql-jdbc</artifactId>
-            <version>12.8.1.jre11</version>
-        </dependency>
-        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.11.4</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-database-postgresql</artifactId>
-            <version>${flyway.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -2,7 +2,9 @@ package com.flowforge.etl.cash.execution;
 
 import com.flowforge.etl.cash.delivery.CashOutputDelivery;
 import com.flowforge.etl.cash.delivery.CashOutputDeliveryRepository;
+import com.flowforge.etl.core.domain.PipelineStep;
 import com.flowforge.etl.core.domain.StepType;
+import com.flowforge.etl.core.execution.PipelineExecutionContext;
 import com.flowforge.etl.core.execution.PipelineExecutor;
 import com.flowforge.etl.core.execution.PipelineExecutionLease;
 import com.flowforge.etl.core.execution.StepExecutor;
@@ -17,9 +19,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PipelineExecutorFactoryTest {
 
+    private static final StepExecutor STAGING_LOADER = new StepExecutor() {
+        @Override
+        public StepType supportedType() {
+            return StepType.LOAD;
+        }
+
+        @Override
+        public String connectorKey() {
+            return "database";
+        }
+
+        @Override
+        public void execute(PipelineStep step, PipelineExecutionContext context) {
+        }
+    };
+
     @Test
     void shouldCreatePipelineExecutorWithBuiltInComponents() {
-        PipelineExecutor executor = PipelineExecutorFactory.create();
+        PipelineExecutor executor = PipelineExecutorFactory.create(
+                new FakeDeliveryRepository(), STAGING_LOADER, null, null);
 
         assertNotNull(executor);
     }
@@ -29,7 +48,7 @@ class PipelineExecutorFactoryTest {
         CashOutputDeliveryRepository repository = new FakeDeliveryRepository();
 
         List<StepExecutor> executors =
-                PipelineExecutorFactory.createExecutors(repository);
+                PipelineExecutorFactory.createExecutors(repository, STAGING_LOADER);
 
         assertEquals(9, executors.size());
         assertTrue(executors.stream().anyMatch(executor ->
@@ -40,7 +59,9 @@ class PipelineExecutorFactoryTest {
     @Test
     void shouldRequireDeliveryRepositoryWhenBuildingExecutors() {
         assertThrows(NullPointerException.class,
-                () -> PipelineExecutorFactory.createExecutors(null));
+                () -> PipelineExecutorFactory.createExecutors(null, STAGING_LOADER));
+        assertThrows(NullPointerException.class,
+                () -> PipelineExecutorFactory.createExecutors(new FakeDeliveryRepository(), null));
     }
 
     private static final class FakeDeliveryRepository

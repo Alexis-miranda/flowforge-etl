@@ -1,3 +1,0 @@
-#
-#Fri Dec 04 20:00:59 UTC 2026
-no\ classes\ that\ reside\ outside\ of\ package\ '..sqlserver..'\ should\ depend\ on\ classes\ that\ have\ simple\ name\ starting\ with\ 'SqlServer'\ or\ should\ have\ simple\ name\ starting\ with\ 'SqlServer',\ because\ the\ SQL\ Server\ alternative\ is\ moving\ to\ its\ own\ optional\ module=6ff0123a-5cbf-489d-ad0d-93f880b1206c

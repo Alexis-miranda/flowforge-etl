@@ -2,7 +2,7 @@
 
 PostgreSQL 17 is the primary database. The schema is managed with **Flyway**; the
 migrations live in
-[`flowforge-connectors/src/main/resources/db/migration/postgresql`](../../flowforge-connectors/src/main/resources/db/migration/postgresql).
+[`flowforge-infra-postgres/src/main/resources/db/migration/postgresql`](../../flowforge-infra-postgres/src/main/resources/db/migration/postgresql).
 
 | Migration | Content |
 |---|---|
@@ -19,7 +19,6 @@ CREATE DATABASE flowforge;
 Configure the process environment (do not commit credentials):
 
 ```bash
-export FLOWFORGE_DB_PROVIDER=postgresql
 export FLOWFORGE_DB_JDBC_URL=jdbc:postgresql://localhost:5432/flowforge
 export FLOWFORGE_DB_USER=YOUR_POSTGRES_USER
 export FLOWFORGE_DB_PASSWORD=YOUR_POSTGRES_PASSWORD

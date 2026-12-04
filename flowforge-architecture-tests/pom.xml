@@ -70,6 +70,18 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>com.flowforge</groupId>
+            <artifactId>flowforge-worker</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.flowforge</groupId>
+            <artifactId>flowforge-infra-postgres</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.11.4</version>

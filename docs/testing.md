@@ -6,19 +6,19 @@ This page records what has been exercised and separates automated checks from ma
 
 ### Backend
 
-The Maven multi-module build contains unit and integration tests across the core pipeline, Cash workflow, connectors, persistence adapters and messaging modules. The GitHub Actions workflow `.github/workflows/maven.yml` defines:
+The Maven multi-module build contains unit and integration tests across the core pipeline, the application layer, the Cash workflow, connectors, the PostgreSQL and RabbitMQ adapters, and the worker. The GitHub Actions workflow `.github/workflows/maven.yml` defines:
 
 - PostgreSQL 17 verification: Flyway migrations are applied twice (the second run must be a no-op), then `mvn clean verify` runs every module, including the architecture tests.
-- Java 21 Maven verification against disposable SQL Server and RabbitMQ services, on manual dispatch only (SQL Server is the alternative adapter).
+- Java 21 Maven verification with `-Psqlserver` against disposable SQL Server and RabbitMQ services, on manual dispatch only (SQL Server is an optional adapter). PostgreSQL tests in that job use Testcontainers.
 - A frontend Node.js 20 production build.
 
 ### Architecture and characterization tests
 
 - `flowforge-architecture-tests`: module-boundary rules (ArchUnit) and a scan for Cash literals in the engine. See [architecture](architecture.md#enforced-boundaries).
 - `CashGoldenOutputTest` (flowforge-cash): runs the production extract, validate and prepare steps over a fixed CSV and compares the FRONT payload byte for byte and every rejection reason with recorded files. A failure means business output changed.
-- `PostgresFlywayMigrationIntegrationTest` (flowforge-connectors): migrates an empty database and a database built with the former scripts, on throwaway databases.
+- `PostgresFlywayMigrationIntegrationTest` (flowforge-infra-postgres): migrates an empty database and a database built with the former scripts, on throwaway databases.
 
-Infrastructure-dependent tests require their corresponding service configuration. Optional SFTP integration tests require a separately configured SFTP test server.
+PostgreSQL integration tests use `PostgresTestDatabase` (flowforge-infra-postgres test jar): the `FLOWFORGE_DB_*` database when those variables are set, otherwise a `postgres:17-alpine` Testcontainers container migrated with Flyway when Docker is available, otherwise they are skipped. Other infrastructure-dependent tests require their corresponding service configuration. Optional SFTP integration tests require a separately configured SFTP test server.
 
 ### API security tests
 

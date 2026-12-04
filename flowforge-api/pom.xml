@@ -14,9 +14,6 @@
     <name>FlowForge ETL REST API</name>
     <description>Authenticated HTTP interface for pipeline executions.</description>
 
-    <properties>
-        <spring-boot.version>4.2.0</spring-boot.version>
-    </properties>
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -36,7 +33,7 @@
         </dependency>
         <dependency>
             <groupId>com.flowforge</groupId>
-            <artifactId>flowforge-connectors</artifactId>
+            <artifactId>flowforge-infra-postgres</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

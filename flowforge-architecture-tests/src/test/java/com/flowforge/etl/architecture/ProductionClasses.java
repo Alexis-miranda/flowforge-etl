@@ -11,7 +11,7 @@ import java.util.List;
  * Imports the compiled production classes of every module once per test run.
  *
  * <p>Classes are read from each module's {@code target/classes} instead of the jars because
- * Spring Boot repackages the flowforge-api jar (classes move under BOOT-INF). Maven runs this
+ * Spring Boot repackages the flowforge-api and flowforge-worker jars (classes move under BOOT-INF). Maven runs this
  * module after all of them, so the directories exist; a missing one fails loudly instead of
  * silently checking nothing.
  */
@@ -20,10 +20,12 @@ final class ProductionClasses {
     static final List<String> MODULES = List.of(
             "flowforge-core",
             "flowforge-application",
+            "flowforge-infra-postgres",
             "flowforge-infra-rabbitmq",
             "flowforge-connectors",
             "flowforge-cash",
-            "flowforge-api");
+            "flowforge-api",
+            "flowforge-worker");
 
     private static JavaClasses classes;
 
