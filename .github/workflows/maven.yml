@@ -121,7 +121,7 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress -Psqlserver clean verify
 
   frontend:
-    name: Build dashboard (Node 20)
+    name: Test and build dashboard (Node 20)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -138,6 +138,10 @@ jobs:
       - name: Install dashboard dependencies
         working-directory: frontend
         run: npm install
+
+      - name: Run dashboard tests (Vitest)
+        working-directory: frontend
+        run: npm test
 
       - name: Build dashboard
         working-directory: frontend

@@ -41,8 +41,6 @@ All routes below require HTTP Basic authentication. CORS preflight (`OPTIONS`) i
 | `GET /api/executions/{id}` | ADMIN, VIEWER | Request/execution status. |
 | `GET /api/executions/{id}/steps` | ADMIN, VIEWER | Persisted step states. |
 | `GET /api/executions/{id}/records?kind=accepted\|rejected` | ADMIN, VIEWER | Accepted or rejected Cash records (with rejection reasons). |
-| `GET /api/executions/{id}/cash-records` | ADMIN, VIEWER | **Deprecated** alias of `records?kind=accepted`. |
-| `GET /api/executions/{id}/rejected-records` | ADMIN, VIEWER | **Deprecated** alias of `records?kind=rejected`. |
 | `POST /api/uploads` | ADMIN | Upload a raw CSV body and queue a Cash execution. `202 Accepted` with `Location: /api/executions/{id}`. Maximum 25 MiB. |
 | `GET /api/pipelines` | ADMIN, VIEWER | Pipelines this deployment can run, their parameters and latest execution. |
 | `GET /api/pipelines/{type}` | ADMIN, VIEWER | One pipeline. |
@@ -59,7 +57,7 @@ All routes below require HTTP Basic authentication. CORS preflight (`OPTIONS`) i
 | `PATCH /api/users/{username}` | ADMIN | Change the role (`{"role": "VIEWER"}`). |
 | `PUT /api/users/{username}/password` | ADMIN, or the user themself | Change a password (`{"password": "..."}`). `204 No Content`. |
 
-Unknown routes and unsupported methods are denied by the security filter chain. `POST /api/executions` was removed: executions are created only by uploading a file, so the API never queues a request pointing at a path it did not write.
+Unknown routes and unsupported methods are denied by the security filter chain. The former `cash-records` and `rejected-records` routes were replaced by `records?kind=`. `POST /api/executions` was removed: executions are created only by uploading a file, so the API never queues a request pointing at a path it did not write.
 
 The authorization matrix above is tested row by row in `ApiSecurityTest`.
 

@@ -12,7 +12,7 @@ PostgreSQL is the database of every process. SQL Server adapters remain in the o
 
 | Component | Responsibility |
 | --- | --- |
-| React + TypeScript dashboard | Login, execution views, CSV upload, and ADMIN user management. |
+| React + TypeScript dashboard | Login, overview, pipelines, executions, results, history, settings, CSV upload, and ADMIN user/source management. |
 | Spring Boot API | Authenticates requests, enforces roles, accepts uploads/submissions, records requests in the outbox, exposes execution queries. It does not connect to RabbitMQ. |
 | PostgreSQL | User accounts, execution history, step history, request outbox, leases, Cash staging/rejected/master/load-control/output-delivery data. |
 | RabbitMQ | Durable request queue, retry queue and dead-letter queue. |
@@ -57,7 +57,7 @@ The recovery CLI retries pending local output deliveries using persisted deliver
 | `flowforge-infra-rabbitmq` | RabbitMQ publisher and consumer, retry policy and the JSON implementation of the request codec. |
 | `flowforge-api` | Thin Spring MVC controllers over application use cases (`SearchExecutions`, `GetExecutionStatistics`, `ListPipelines`, `SubmitExecution`), HTTP Basic security, role authorization, user administration, CSV upload, system info. Writes requests to the outbox only. |
 | `flowforge-architecture-tests` | Test-only module with executable module-boundary rules (ArchUnit). |
-| `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
+| `frontend` | React dashboard: React Router views, a typed API client (`src/api`) that holds the credentials, and Vitest tests. |
 
 The Cash module composes generic pipeline primitives with Cash-specific steps and adapters. The engine has no Cash knowledge:
 

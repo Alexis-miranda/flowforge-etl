@@ -1,49 +1,57 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ApiError, basicAuthorization, onUnauthorized, setCredentials } from '../api/client';
+import { authApi } from '../api/endpoints';
 
 type AuthContextValue = {
-  authorization: string | null;
   username: string | null;
   roles: string[];
+  isAdmin: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Exposes who is signed in. The credentials themselves stay inside the API client.
+ * Hiding buttons by role is a convenience: the API enforces every permission.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [authorization, setAuthorization] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
 
-  const logout = () => {
-    setAuthorization(null);
+  const logout = useCallback(() => {
+    setCredentials(null);
     setUsername(null);
     setRoles([]);
-  };
+  }, []);
 
-  const login = async (user: string, password: string) => {
-    const bytes = new TextEncoder().encode(`${user}:${password}`);
-    const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
-    const header = `Basic ${btoa(binary)}`;
-    const response = await fetch(`${API_BASE}/api/auth/me`, {
-      headers: { Authorization: header },
-      cache: 'no-store',
-    });
-    if (!response.ok) {
-      throw new Error(response.status === 401
-        ? 'Usuario o contraseña incorrectos.'
-        : `No se pudo iniciar sesión (HTTP ${response.status}).`);
+  useEffect(() => {
+    onUnauthorized(logout);
+    return () => onUnauthorized(null);
+  }, [logout]);
+
+  const login = useCallback(async (user: string, password: string) => {
+    const header = basicAuthorization(user, password);
+    try {
+      const profile = await authApi.me(header);
+      setCredentials(header);
+      setUsername(profile.username);
+      setRoles(profile.roles);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) {
+        throw new Error('Usuario o contraseña incorrectos.');
+      }
+      if (failure instanceof ApiError) {
+        throw new Error(`No se pudo iniciar sesión (HTTP ${failure.status}).`);
+      }
+      throw new Error('No se pudo conectar con la API. Comprueba que esté arrancada.');
     }
-    const profile = await response.json() as { username: string; roles: string[] };
-    setAuthorization(header);
-    setUsername(profile.username);
-    setRoles(profile.roles);
-  };
+  }, []);
 
-  const value = useMemo(() => ({ authorization, username, roles, login, logout }),
-    [authorization, username, roles]);
+  const value = useMemo(() => ({
+    username, roles, isAdmin: roles.includes('ADMIN'), login, logout,
+  }), [username, roles, login, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

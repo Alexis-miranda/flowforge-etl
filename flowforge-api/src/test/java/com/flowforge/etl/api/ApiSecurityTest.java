@@ -100,8 +100,7 @@ class ApiSecurityTest {
             "GET,    /api/executions/" + EXECUTION_ID + "/steps,           401, 200, 200",
             "GET,    /api/executions/" + EXECUTION_ID + "/records?kind=accepted, 401, 200, 200",
             "GET,    /api/executions/" + EXECUTION_ID + "/records?kind=rejected, 401, 200, 200",
-            "GET,    /api/executions/" + EXECUTION_ID + "/cash-records,    401, 200, 200",
-            "GET,    /api/executions/" + EXECUTION_ID + "/rejected-records, 401, 200, 200",
+            "GET,    /api/executions/" + EXECUTION_ID + "/cash-records,    401, 404, 404",
             "GET,    /api/pipelines,                                       401, 200, 200",
             "GET,    /api/pipelines/cash,                                  401, 200, 200",
             "GET,    /api/system/info,                                     401, 200, 200",
@@ -143,6 +142,14 @@ class ApiSecurityTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void unsupportedMethodOnAPermittedRouteIsAClientErrorNotA500() throws Exception {
+        // /api/users/** is open to ADMIN for every method, so this reaches Spring MVC.
+        mvc.perform(call("POST", "/api/users/someone/enabled").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
     }
 
     @Test

@@ -10,7 +10,7 @@ The Maven multi-module build contains unit and integration tests across the core
 
 - PostgreSQL 17 verification: Flyway migrations are applied twice (the second run must be a no-op), then `mvn clean verify` runs every module, including the architecture tests.
 - Java 21 Maven verification with `-Psqlserver` against disposable SQL Server and RabbitMQ services, on manual dispatch only (SQL Server is an optional adapter). PostgreSQL tests in that job use Testcontainers.
-- A frontend Node.js 20 production build.
+- Frontend Vitest tests and a Node.js 20 production build.
 
 ### Architecture and characterization tests
 

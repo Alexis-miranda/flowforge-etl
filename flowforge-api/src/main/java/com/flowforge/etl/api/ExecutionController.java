@@ -82,20 +82,6 @@ public class ExecutionController {
         };
     }
 
-    /** @deprecated use {@code GET /api/executions/{id}/records?kind=accepted}. */
-    @Deprecated
-    @GetMapping("/{id}/cash-records")
-    public ExecutionQueryService.ExecutionCashRecords cashRecords(@PathVariable("id") UUID id) {
-        return queryService.findCashRecords(id).orElseThrow(ExecutionController::notFound);
-    }
-
-    /** @deprecated use {@code GET /api/executions/{id}/records?kind=rejected}. */
-    @Deprecated
-    @GetMapping("/{id}/rejected-records")
-    public ExecutionQueryService.ExecutionRejectedRecords rejectedRecords(@PathVariable("id") UUID id) {
-        return queryService.findRejectedRecords(id).orElseThrow(ExecutionController::notFound);
-    }
-
     private static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Execution request not found");
     }
