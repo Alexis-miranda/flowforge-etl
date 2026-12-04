@@ -62,7 +62,8 @@ Maven modules:
 | `flowforge-core` | Pipeline model, execution engine, step execution and repository contracts. |
 | `flowforge-connectors` | CSV, database and SFTP adapters. |
 | `flowforge-cash` | Cash-specific pipeline, persistence, CLI, worker and output recovery. |
-| `flowforge-messaging` | Request contracts, serialization, RabbitMQ consumer/publisher, retry and outbox abstractions. |
+| `flowforge-application` | Use cases around the engine: request contract, outbox dispatch and lease-protected request processing. |
+| `flowforge-infra-rabbitmq` | RabbitMQ consumer/publisher, retry policy and JSON request codec. |
 | `flowforge-api` | Authenticated REST API, request submission, upload and query endpoints. |
 | `frontend` | React dashboard and user administration interface. |
 

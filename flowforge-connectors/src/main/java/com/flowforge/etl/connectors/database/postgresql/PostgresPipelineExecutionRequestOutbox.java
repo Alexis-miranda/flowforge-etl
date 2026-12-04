@@ -1,9 +1,9 @@
 package com.flowforge.etl.connectors.database.postgresql;
 
-import com.flowforge.etl.messaging.outbox.PipelineExecutionOutboxMessage;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.outbox.PipelineExecutionOutboxMessage;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.request.PipelineExecutionRequestCodec;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -36,10 +36,10 @@ public final class PostgresPipelineExecutionRequestOutbox
             VALUES (?, ?, 'PENDING', CURRENT_TIMESTAMP, 0)
             """;
 
-    private final PipelineExecutionRequestJsonCodec codec;
+    private final PipelineExecutionRequestCodec codec;
 
     public PostgresPipelineExecutionRequestOutbox(
-            PipelineExecutionRequestJsonCodec codec) {
+            PipelineExecutionRequestCodec codec) {
         this.codec = Objects.requireNonNull(codec, "Codec must not be null");
     }
 
@@ -114,7 +114,7 @@ public final class PostgresPipelineExecutionRequestOutbox
 
 
     @Override
-    public java.util.Optional<com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus>
+    public java.util.Optional<com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus>
     findRequestStatus(UUID executionId) {
         Objects.requireNonNull(executionId, "Execution ID must not be null");
         String sql = """
@@ -132,7 +132,7 @@ public final class PostgresPipelineExecutionRequestOutbox
                     return java.util.Optional.empty();
                 }
                 return java.util.Optional.of(
-                        new com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus(
+                        new com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus(
                                 executionId,
                                 resultSet.getString("PipelineType"),
                                 resultSet.getString("Status"),
@@ -148,7 +148,7 @@ public final class PostgresPipelineExecutionRequestOutbox
     }
 
     @Override
-    public List<com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus>
+    public List<com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus>
     findRecentRequests(int limit) {
         if (limit < 1 || limit > 100) {
             throw new IllegalArgumentException("Limit must be between 1 and 100");
@@ -162,7 +162,7 @@ public final class PostgresPipelineExecutionRequestOutbox
                 ORDER BY r.RequestedAt DESC, r.ExecutionId DESC
                 LIMIT ?
                 """;
-        List<com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus> requests =
+        List<com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus> requests =
                 new ArrayList<>();
 
         try (Connection connection = PostgresConnectionFactory.openConnection();
@@ -170,7 +170,7 @@ public final class PostgresPipelineExecutionRequestOutbox
             statement.setInt(1, limit);
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
-                    requests.add(new com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus(
+                    requests.add(new com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus(
                             UUID.fromString(resultSet.getString("ExecutionId")),
                             resultSet.getString("PipelineType"),
                             resultSet.getString("Status"),

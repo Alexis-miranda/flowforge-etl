@@ -1,8 +1,8 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.messaging.outbox.PipelineExecutionOutboxMessage;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.outbox.PipelineExecutionOutboxMessage;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;

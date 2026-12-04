@@ -50,7 +50,8 @@ The recovery CLI retries pending local output deliveries using persisted deliver
 | `flowforge-core` | Generic pipeline domain model, ordered execution engine, step-executor registry, execution context, step/execution result model and repository abstractions. |
 | `flowforge-connectors` | CSV, PostgreSQL, SQL Server and SFTP infrastructure adapters. |
 | `flowforge-cash` | Cash pipeline composition, validation, persistence, CLI, output recovery and RabbitMQ worker. |
-| `flowforge-messaging` | Execution request contract, JSON serialization, RabbitMQ publishing/consuming, retry policy, outbox dispatch and lease-protected request handling. |
+| `flowforge-application` | Use cases around the engine, pure JDK: execution request contract, request codec port, outbox port and dispatcher, lease-protected request processing. |
+| `flowforge-infra-rabbitmq` | RabbitMQ publisher and consumer, retry policy and the JSON implementation of the request codec. |
 | `flowforge-api` | Spring Boot MVC endpoints, HTTP Basic security, role authorization, user administration, upload and execution query/submission. |
 | `flowforge-architecture-tests` | Test-only module with executable module-boundary rules (ArchUnit). |
 | `frontend` | React dashboard, authentication provider, execution views and ADMIN user management. |
@@ -70,7 +71,8 @@ The Cash module composes generic pipeline primitives with Cash-specific steps an
 
 - `flowforge-core` depends only on the JDK and never on JDBC. Maven Enforcer additionally bans Spring, database drivers, RabbitMQ, Jackson, Flyway and SSHD from its dependency tree.
 - Only `flowforge-api` uses Spring and only it depends on `com.flowforge.etl.api`.
-- Messaging does not depend on connectors, Cash or the API; connectors do not depend on Cash or the API.
+- `flowforge-application` depends only on the JDK and `flowforge-core` (ArchUnit plus Maven Enforcer).
+- The RabbitMQ adapter does not depend on connectors, Cash or the API. Connectors do not depend on Cash, the API or the broker: the database outbox and RabbitMQ share the wire format through the application's `PipelineExecutionRequestCodec` port.
 - The SQL Server driver is only used by SQL Server adapters.
 
 Rules that the code does not satisfy yet are *frozen* with ArchUnit's `FreezingArchRule`: today's violations are recorded in `flowforge-architecture-tests/src/test/resources/archunit_store`, so only new violations fail. When a violation is fixed, ArchUnit removes it from the store; commit that change. The only frozen rule left covers SQL Server classes outside `sqlserver` packages. `CoreBusinessVocabularyTest` covers what ArchUnit cannot see: it fails if any engine source contains a Cash string literal, such as a context key or a step id.
@@ -89,6 +91,7 @@ SQL Server DDL is retained under `docs/cash/sql` and `docs/sql` for the alternat
 - The dispatcher claims a batch of pending messages and publishes them to RabbitMQ using publisher confirms. On PostgreSQL the claim is atomic (`FOR UPDATE SKIP LOCKED` plus a claim expiry, migration `V2__outbox_claim.sql`), so several dispatchers never publish the same message in parallel. A failed publish releases the claim, and a dispatcher that dies leaves claims that expire after one minute. The SQL Server adapter keeps the previous unclaimed read.
 - The worker uses a durable queue, configurable prefetch, execution leases and lease renewal.
 - Retry handling is bounded by configured retry count and fixed delay; failed requests can be routed to a dead-letter queue.
+- Interrupted executions: when a worker acquires the lease of an execution that is still `RUNNING`, the previous worker stopped and its lease expired. The execution is closed as `FAILED` with a reason naming the interrupted step and the steps that completed, and the interrupted step is marked `FAILED` with classification `REQUIRES_HUMAN_INTERVENTION`. The message is then acknowledged instead of going to the dead-letter queue. It is not resumed, because the interrupted step may have written partial data; an operator reconciles before submitting a new execution. A late write from the old worker cannot reopen the row, since updates only apply to `RUNNING` rows.
 - Output delivery metadata supports retrying pending local filesystem publication without re-running extraction and validation.
 
 Current reliability boundaries: a crash after the broker confirms but before the outbox row is marked published still republishes the message (at-least-once delivery; the worker's execution claim deduplicates it); dead-letter inspection/replay and complete terminal consumer outcome tracking need operational tooling. These are known gaps, not completed production features.

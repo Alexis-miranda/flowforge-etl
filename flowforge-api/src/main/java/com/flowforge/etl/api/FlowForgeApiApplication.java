@@ -5,8 +5,9 @@ import com.flowforge.etl.cash.results.CashResultsRepository;
 
 import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.request.PipelineExecutionRequestCodec;
+import com.flowforge.etl.infra.rabbitmq.serialization.PipelineExecutionRequestJsonCodec;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -19,12 +20,12 @@ public class FlowForgeApiApplication {
     }
 
     @Bean
-    PipelineExecutionRequestJsonCodec requestCodec() {
+    PipelineExecutionRequestCodec requestCodec() {
         return new PipelineExecutionRequestJsonCodec();
     }
 
     @Bean
-    PipelineExecutionRequestOutbox requestOutbox(PipelineExecutionRequestJsonCodec codec) {
+    PipelineExecutionRequestOutbox requestOutbox(PipelineExecutionRequestCodec codec) {
         return DatabaseAdapterFactory.requestOutbox(codec);
     }
 

@@ -19,7 +19,8 @@ final class ProductionClasses {
 
     static final List<String> MODULES = List.of(
             "flowforge-core",
-            "flowforge-messaging",
+            "flowforge-application",
+            "flowforge-infra-rabbitmq",
             "flowforge-connectors",
             "flowforge-cash",
             "flowforge-api");

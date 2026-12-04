@@ -10,7 +10,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
 
 import java.util.List;
 

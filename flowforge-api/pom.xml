@@ -41,7 +41,12 @@
         </dependency>
         <dependency>
             <groupId>com.flowforge</groupId>
-            <artifactId>flowforge-messaging</artifactId>
+            <artifactId>flowforge-application</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.flowforge</groupId>
+            <artifactId>flowforge-infra-rabbitmq</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

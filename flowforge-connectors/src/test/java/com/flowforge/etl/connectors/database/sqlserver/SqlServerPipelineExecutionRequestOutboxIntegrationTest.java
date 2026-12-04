@@ -1,8 +1,8 @@
 package com.flowforge.etl.connectors.database.sqlserver;
 
-import com.flowforge.etl.messaging.outbox.PipelineExecutionOutboxMessage;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.outbox.PipelineExecutionOutboxMessage;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
+import com.flowforge.etl.infra.rabbitmq.serialization.PipelineExecutionRequestJsonCodec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;

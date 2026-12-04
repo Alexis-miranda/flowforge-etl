@@ -6,8 +6,8 @@ import com.flowforge.etl.cash.results.PersistedCashRecord;
 import com.flowforge.etl.cash.results.RejectedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus;
 
 import java.time.Instant;
 import java.util.ArrayList;

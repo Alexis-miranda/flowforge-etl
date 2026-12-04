@@ -8,13 +8,13 @@ import com.flowforge.etl.core.domain.PipelineStep;
 import com.flowforge.etl.core.domain.StepType;
 import com.flowforge.etl.core.execution.PipelineExecutor;
 import com.flowforge.etl.core.execution.StepExecutor;
-import com.flowforge.etl.messaging.consumer.LeaseProtectedPipelineExecutionRequestHandler;
-import com.flowforge.etl.messaging.consumer.PipelineExecutionRequestPipeline;
-import com.flowforge.etl.messaging.rabbitmq.RabbitMqPipelineExecutionRequestConsumer;
-import com.flowforge.etl.messaging.rabbitmq.RabbitMqPipelineExecutionRequestPublisher;
-import com.flowforge.etl.messaging.rabbitmq.RabbitMqRetryPolicy;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.processing.LeaseProtectedPipelineExecutionRequestHandler;
+import com.flowforge.etl.application.processing.PipelineExecutionRequestPipeline;
+import com.flowforge.etl.infra.rabbitmq.RabbitMqPipelineExecutionRequestConsumer;
+import com.flowforge.etl.infra.rabbitmq.RabbitMqPipelineExecutionRequestPublisher;
+import com.flowforge.etl.infra.rabbitmq.RabbitMqRetryPolicy;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
+import com.flowforge.etl.infra.rabbitmq.serialization.PipelineExecutionRequestJsonCodec;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
@@ -208,7 +208,7 @@ class RabbitMqSqlServerExecutionIntegrationTest {
         }
 
         void startConsumer(String queue,
-                           com.flowforge.etl.messaging.consumer.PipelineExecutionRequestHandler handler,
+                           com.flowforge.etl.application.processing.PipelineExecutionRequestHandler handler,
                            String retryQueue, String deadQueue) throws Exception {
             var consumer = new RabbitMqPipelineExecutionRequestConsumer(
                     consumerChannel, codec, handler, queue, 1,

@@ -1,6 +1,6 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;

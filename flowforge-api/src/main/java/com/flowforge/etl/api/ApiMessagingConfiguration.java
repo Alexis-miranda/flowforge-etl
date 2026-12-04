@@ -1,9 +1,9 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.messaging.dispatch.PipelineExecutionOutboxDispatcher;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.rabbitmq.RabbitMqPipelineExecutionRequestPublisher;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.dispatch.PipelineExecutionOutboxDispatcher;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.infra.rabbitmq.RabbitMqPipelineExecutionRequestPublisher;
+import com.flowforge.etl.application.request.PipelineExecutionRequestCodec;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
@@ -48,7 +48,7 @@ public class ApiMessagingConfiguration {
     @Bean
     RabbitMqPipelineExecutionRequestPublisher requestPublisher(
             Channel channel,
-            PipelineExecutionRequestJsonCodec codec,
+            PipelineExecutionRequestCodec codec,
             @Value("${flowforge.rabbitmq.queue}") String queue,
             @Value("${flowforge.api.publish-confirm-timeout-millis}") long timeout)
             throws java.io.IOException {

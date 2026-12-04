@@ -10,10 +10,10 @@ import com.flowforge.etl.core.execution.PipelineExecutionResult;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.StepExecutionRecord;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionOutboxMessage;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.outbox.PipelineExecutionOutboxMessage;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

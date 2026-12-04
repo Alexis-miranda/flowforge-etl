@@ -9,8 +9,8 @@ import com.flowforge.etl.connectors.database.sqlserver.SqlServerPipelineExecutio
 import com.flowforge.etl.core.execution.FailureClassification;
 import com.flowforge.etl.core.repository.PipelineExecutionLeaseRepository;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.request.PipelineExecutionRequestCodec;
 
 /**
  * Composition boundary for database-specific persistence adapters.
@@ -94,7 +94,7 @@ public final class DatabaseAdapterFactory {
     }
 
     public static PipelineExecutionRequestOutbox requestOutbox(
-            PipelineExecutionRequestJsonCodec codec) {
+            PipelineExecutionRequestCodec codec) {
         return switch (providerFromEnvironment()) {
             case POSTGRESQL -> new PostgresPipelineExecutionRequestOutbox(codec);
             case SQLSERVER -> new SqlServerPipelineExecutionRequestOutbox(codec);

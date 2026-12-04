@@ -15,9 +15,10 @@
 
     <modules>
         <module>flowforge-core</module>
+        <module>flowforge-application</module>
         <module>flowforge-connectors</module>
         <module>flowforge-cash</module>
-        <module>flowforge-messaging</module>
+        <module>flowforge-infra-rabbitmq</module>
         <module>flowforge-api</module>
         <module>flowforge-architecture-tests</module>
     </modules>

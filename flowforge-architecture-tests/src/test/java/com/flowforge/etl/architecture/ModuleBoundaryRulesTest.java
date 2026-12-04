@@ -21,7 +21,8 @@ class ModuleBoundaryRulesTest {
     private static final String API = "com.flowforge.etl.api..";
     private static final String CASH = "com.flowforge.etl.cash..";
     private static final String CONNECTORS = "com.flowforge.etl.connectors..";
-    private static final String MESSAGING = "com.flowforge.etl.messaging..";
+    private static final String APPLICATION = "com.flowforge.etl.application..";
+    private static final String RABBITMQ = "com.flowforge.etl.infra.rabbitmq..";
 
     @Test
     void coreDependsOnlyOnTheJdkAndItself() {
@@ -71,9 +72,25 @@ class ModuleBoundaryRulesTest {
     }
 
     @Test
-    void messagingDoesNotDependOnAdaptersOrBusinessModules() {
-        ArchRule rule = noClasses().that().resideInAPackage(MESSAGING)
+    void applicationDependsOnlyOnTheJdkTheEngineAndItself() {
+        ArchRule rule = classes().that().resideInAPackage(APPLICATION)
+                .should().onlyDependOnClassesThat().resideInAnyPackage("java..", CORE, APPLICATION)
+                .because("use cases are tested with in-memory doubles and know no broker, SQL or framework");
+        rule.check(ProductionClasses.all());
+    }
+
+    @Test
+    void rabbitMqAdapterDoesNotDependOnOtherAdaptersOrBusinessModules() {
+        ArchRule rule = noClasses().that().resideInAPackage(RABBITMQ)
                 .should().dependOnClassesThat().resideInAnyPackage(CONNECTORS, CASH, API);
+        rule.check(ProductionClasses.all());
+    }
+
+    @Test
+    void databaseAdaptersDoNotDependOnTheBroker() {
+        ArchRule rule = noClasses().that().resideInAPackage(CONNECTORS)
+                .should().dependOnClassesThat().resideInAnyPackage(RABBITMQ, "com.rabbitmq..")
+                .because("the outbox and the broker agree through the application's codec port");
         rule.check(ProductionClasses.all());
     }
 
