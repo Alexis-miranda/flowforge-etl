@@ -125,4 +125,98 @@ class PostgresPipelineExecutionRequestOutboxIntegrationTest {
                 new PostgresPipelineExecutionRequestOutbox(codec);
         assertThrows(IllegalArgumentException.class, () -> outbox.findPending(0));
     }
+
+    @Test
+    void concurrentDispatchersShouldNeverClaimTheSameMessage() throws Exception {
+        Assumptions.assumeTrue(
+                PostgresConnectionFactory.isConfigured(),
+                "PostgreSQL integration test requires database environment variables");
+        PostgresPipelineExecutionRequestOutbox outbox =
+                new PostgresPipelineExecutionRequestOutbox(codec);
+        java.util.Set<UUID> ours = new java.util.HashSet<>();
+        for (int index = 0; index < 40; index++) {
+            ours.add(enqueue(outbox).executionId());
+        }
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<List<PipelineExecutionOutboxMessage>>> claims = new ArrayList<>();
+        try {
+            for (int dispatcher = 0; dispatcher < 4; dispatcher++) {
+                String claimant = "it-dispatcher-" + dispatcher;
+                claims.add(pool.submit(() -> {
+                    start.await();
+                    List<PipelineExecutionOutboxMessage> claimed = new ArrayList<>();
+                    for (int pass = 0; pass < 10; pass++) {
+                        claimed.addAll(outbox.claimPending(5, claimant, java.time.Duration.ofMinutes(1)));
+                    }
+                    return claimed;
+                }));
+            }
+            start.countDown();
+            List<UUID> claimedOfOurs = new ArrayList<>();
+            for (var claim : claims) {
+                claim.get(30, java.util.concurrent.TimeUnit.SECONDS).stream()
+                        .map(PipelineExecutionOutboxMessage::messageId)
+                        .filter(ours::contains)
+                        .forEach(claimedOfOurs::add);
+            }
+            assertEquals(claimedOfOurs.size(), new java.util.HashSet<>(claimedOfOurs).size(),
+                    "a message was claimed by two dispatchers");
+            assertEquals(ours, new java.util.HashSet<>(claimedOfOurs), "every message must be claimed once");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void claimsShouldBeReleasedByFailuresAndExpireWhenADispatcherDies() throws Exception {
+        Assumptions.assumeTrue(
+                PostgresConnectionFactory.isConfigured(),
+                "PostgreSQL integration test requires database environment variables");
+        PostgresPipelineExecutionRequestOutbox outbox =
+                new PostgresPipelineExecutionRequestOutbox(codec);
+        UUID released = enqueue(outbox).executionId();
+        UUID expiring = enqueue(outbox).executionId();
+
+        assertTrue(claimedIds(outbox, "first", java.time.Duration.ofMinutes(1)).contains(released));
+        assertFalse(claimedIds(outbox, "second", java.time.Duration.ofMinutes(1)).contains(released),
+                "a live claim must hide the message from other dispatchers");
+        assertTrue(outbox.recordPublishFailure(released, "broker unavailable"));
+        assertTrue(claimedIds(outbox, "second", java.time.Duration.ofMinutes(1)).contains(released),
+                "a failed publish must release the claim");
+
+        // Simulates a dispatcher that crashed: its claim expires and another one takes over.
+        setClaimExpiry(expiring, Instant.now().minusSeconds(5));
+        assertTrue(claimedIds(outbox, "third", java.time.Duration.ofMinutes(1)).contains(expiring));
+        assertTrue(outbox.markPublished(expiring, Instant.now()));
+        assertFalse(claimedIds(outbox, "fourth", java.time.Duration.ofMillis(1)).contains(expiring),
+                "published messages are never claimed again");
+    }
+
+    private PipelineExecutionRequest enqueue(PostgresPipelineExecutionRequestOutbox outbox) {
+        PipelineExecutionRequest request = new PipelineExecutionRequest(
+                UUID.randomUUID(), "cash", Map.of("sourceFile", "claim-it.csv"), Instant.now());
+        createdExecutionIds.add(request.executionId());
+        outbox.enqueue(request);
+        return request;
+    }
+
+    private static java.util.Set<UUID> claimedIds(
+            PostgresPipelineExecutionRequestOutbox outbox, String claimant, java.time.Duration duration) {
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        // Large batch so messages left over by other tests cannot hide ours.
+        outbox.claimPending(10_000, claimant, duration).forEach(message -> ids.add(message.messageId()));
+        return ids;
+    }
+
+    private static void setClaimExpiry(UUID messageId, Instant claimedUntil) throws SQLException {
+        try (Connection connection = PostgresConnectionFactory.openConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE public.ETLOutboxMessage SET ClaimedBy = 'crashed', ClaimedUntil = ? WHERE MessageId = ?")) {
+            statement.setTimestamp(1, java.sql.Timestamp.from(claimedUntil));
+            statement.setString(2, messageId.toString());
+            assertEquals(1, statement.executeUpdate());
+        }
+    }
 }

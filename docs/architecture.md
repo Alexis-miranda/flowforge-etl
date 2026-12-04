@@ -86,12 +86,12 @@ SQL Server DDL is retained under `docs/cash/sql` and `docs/sql` for the alternat
 ## Messaging and reliability
 
 - API request acceptance uses a transactional outbox so request state and the pending message are persisted together.
-- The dispatcher publishes pending messages to RabbitMQ using publisher confirms.
+- The dispatcher claims a batch of pending messages and publishes them to RabbitMQ using publisher confirms. On PostgreSQL the claim is atomic (`FOR UPDATE SKIP LOCKED` plus a claim expiry, migration `V2__outbox_claim.sql`), so several dispatchers never publish the same message in parallel. A failed publish releases the claim, and a dispatcher that dies leaves claims that expire after one minute. The SQL Server adapter keeps the previous unclaimed read.
 - The worker uses a durable queue, configurable prefetch, execution leases and lease renewal.
 - Retry handling is bounded by configured retry count and fixed delay; failed requests can be routed to a dead-letter queue.
 - Output delivery metadata supports retrying pending local filesystem publication without re-running extraction and validation.
 
-Current reliability boundaries: the API outbox dispatcher is a single-process polling loop without multi-instance atomic claiming; dead-letter inspection/replay and complete terminal consumer outcome tracking need operational tooling. These are known gaps, not completed production features.
+Current reliability boundaries: a crash after the broker confirms but before the outbox row is marked published still republishes the message (at-least-once delivery; the worker's execution claim deduplicates it); dead-letter inspection/replay and complete terminal consumer outcome tracking need operational tooling. These are known gaps, not completed production features.
 
 ## Security architecture
 

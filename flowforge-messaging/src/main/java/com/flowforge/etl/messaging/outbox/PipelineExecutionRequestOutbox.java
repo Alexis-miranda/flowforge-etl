@@ -1,5 +1,7 @@
 package com.flowforge.etl.messaging.outbox;
 
+import java.time.Duration;
+
 import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
 
 import java.time.Instant;
@@ -41,9 +43,22 @@ public interface PipelineExecutionRequestOutbox {
     /** Returns pending messages in creation order, up to the requested batch size. */
     List<PipelineExecutionOutboxMessage> findPending(int batchSize);
 
-    /** Marks a pending message as published; returns false if it is no longer pending. */
+    /**
+     * Claims up to {@code batchSize} pending messages for one dispatcher, in creation order.
+     * A claimed message is not returned to another claimant until the claim expires or is
+     * released by {@link #markPublished} or {@link #recordPublishFailure}.
+     *
+     * <p>The default delegates to {@link #findPending(int)} and does not protect against
+     * concurrent dispatchers; adapters that can claim atomically override it.</p>
+     */
+    default List<PipelineExecutionOutboxMessage> claimPending(
+            int batchSize, String claimant, Duration claimDuration) {
+        return findPending(batchSize);
+    }
+
+    /** Marks a pending message as published and releases its claim; false if no longer pending. */
     boolean markPublished(UUID messageId, Instant publishedAt);
 
-    /** Records a failed publish attempt and makes the message available for retry. */
+    /** Records a failed publish attempt and releases the claim so the message is retried. */
     boolean recordPublishFailure(UUID messageId, String errorMessage);
 }

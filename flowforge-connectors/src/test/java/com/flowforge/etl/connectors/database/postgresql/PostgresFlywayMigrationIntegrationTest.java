@@ -69,13 +69,15 @@ class PostgresFlywayMigrationIntegrationTest {
     void shouldCreateTheFullSchemaOnAnEmptyDatabaseAndBeIdempotent() throws SQLException {
         String url = createDatabase();
 
+        int available = flyway(url).info().pending().length;
         MigrateResult first = flyway(url).migrate();
         MigrateResult second = flyway(url).migrate();
 
         assertTrue(first.success);
-        assertEquals(1, first.migrationsExecuted);
-        assertEquals("1", first.targetSchemaVersion);
+        assertTrue(available >= 1);
+        assertEquals(available, first.migrationsExecuted, "every migration must run on an empty database");
         assertEquals(0, second.migrationsExecuted);
+        assertEquals(0, flyway(url).info().pending().length);
         assertEquals(EXPECTED_TABLES, tables(url));
     }
 
@@ -86,10 +88,12 @@ class PostgresFlywayMigrationIntegrationTest {
         executeScript(url, "/legacy-postgresql/001-request-outbox.sql");
         executeScript(url, "/legacy-postgresql/002-cash-schema.sql");
 
+        int available = flyway(url).info().pending().length;
         MigrateResult result = flyway(url).migrate();
 
         assertTrue(result.success);
-        assertEquals(1, result.migrationsExecuted, "V1 must run after the version 0 baseline");
+        assertEquals(available, result.migrationsExecuted,
+                "V1 and every later migration must run after the version 0 baseline");
         assertEquals(EXPECTED_TABLES, tables(url));
         assertEquals(
                 Set.of("etlexecution_record_counts_check", "etlexecution_terminal_timestamp_check"),

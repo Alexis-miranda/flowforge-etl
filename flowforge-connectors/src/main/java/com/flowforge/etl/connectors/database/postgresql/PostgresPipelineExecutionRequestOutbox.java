@@ -240,6 +240,68 @@ public final class PostgresPipelineExecutionRequestOutbox
         return List.copyOf(messages);
     }
 
+    /**
+     * Claims a batch atomically: rows locked by another dispatcher's claim transaction are
+     * skipped (FOR UPDATE SKIP LOCKED), and rows already claimed stay invisible until their
+     * claim expires. Two dispatchers therefore never receive the same message at once.
+     */
+    @Override
+    public List<PipelineExecutionOutboxMessage> claimPending(
+            int batchSize, String claimant, java.time.Duration claimDuration) {
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("Batch size must be greater than zero");
+        }
+        if (claimant == null || claimant.isBlank()) {
+            throw new IllegalArgumentException("Claimant must not be blank");
+        }
+        if (claimDuration == null || claimDuration.isNegative() || claimDuration.isZero()) {
+            throw new IllegalArgumentException("Claim duration must be positive");
+        }
+        String sql = """
+                WITH claimable AS (
+                    SELECT MessageId
+                    FROM public.ETLOutboxMessage
+                    WHERE Status = 'PENDING'
+                      AND (ClaimedUntil IS NULL OR ClaimedUntil < clock_timestamp())
+                    ORDER BY CreatedAt, MessageId
+                    LIMIT ?
+                    FOR UPDATE SKIP LOCKED
+                ), claimed AS (
+                    UPDATE public.ETLOutboxMessage o
+                    SET ClaimedBy = ?,
+                        ClaimedUntil = clock_timestamp() + (? * INTERVAL '1 millisecond')
+                    FROM claimable c
+                    WHERE o.MessageId = c.MessageId
+                    RETURNING o.MessageId, o.ExecutionId, o.CreatedAt, o.PublishAttempts, o.LastError
+                )
+                SELECT c.MessageId, c.CreatedAt, c.PublishAttempts, c.LastError, r.Payload
+                FROM claimed c
+                INNER JOIN public.ETLPipelineExecutionRequest r ON r.ExecutionId = c.ExecutionId
+                ORDER BY c.CreatedAt, c.MessageId
+                """;
+        List<PipelineExecutionOutboxMessage> messages = new ArrayList<>();
+        try (Connection connection = PostgresConnectionFactory.openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, batchSize);
+            statement.setString(2, claimant);
+            statement.setLong(3, claimDuration.toMillis());
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    messages.add(new PipelineExecutionOutboxMessage(
+                            UUID.fromString(resultSet.getString("MessageId")),
+                            codec.deserialize(resultSet.getBytes("Payload")),
+                            resultSet.getTimestamp("CreatedAt").toInstant(),
+                            resultSet.getInt("PublishAttempts"),
+                            resultSet.getString("LastError")));
+                }
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Could not claim pending pipeline execution outbox messages", exception);
+        }
+        return List.copyOf(messages);
+    }
+
     @Override
     public boolean markPublished(UUID messageId, Instant publishedAt) {
         Objects.requireNonNull(messageId, "Message ID must not be null");
@@ -247,7 +309,8 @@ public final class PostgresPipelineExecutionRequestOutbox
         try (Connection connection = PostgresConnectionFactory.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      UPDATE public.ETLOutboxMessage
-                     SET Status = 'PUBLISHED', PublishedAt = ?, LastError = NULL
+                     SET Status = 'PUBLISHED', PublishedAt = ?, LastError = NULL,
+                         ClaimedBy = NULL, ClaimedUntil = NULL
                      WHERE MessageId = ? AND Status = 'PENDING'
                      """)) {
             statement.setTimestamp(1, Timestamp.from(publishedAt));
@@ -269,7 +332,8 @@ public final class PostgresPipelineExecutionRequestOutbox
         try (Connection connection = PostgresConnectionFactory.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      UPDATE public.ETLOutboxMessage
-                     SET PublishAttempts = PublishAttempts + 1, LastError = ?
+                     SET PublishAttempts = PublishAttempts + 1, LastError = ?,
+                         ClaimedBy = NULL, ClaimedUntil = NULL
                      WHERE MessageId = ? AND Status = 'PENDING'
                      """)) {
             statement.setString(1, errorMessage);
