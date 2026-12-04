@@ -154,8 +154,8 @@ class CashSqlServerPipelineIntegrationTest {
                                             "sourceFile", sourceFile
                                     ))
                             )
-                    )
-            );
+                    ),
+                new CashOutcomePolicy());
 
             List<StepExecutor> executors = List.of(
                     new CsvExtractor(),

@@ -1,12 +1,14 @@
 package com.flowforge.etl.core.execution;
 
+import com.flowforge.etl.core.outcome.ContextReader;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
 /** Stores shared data during a pipeline execution. */
-public class PipelineExecutionContext {
+public class PipelineExecutionContext implements ContextReader {
     private final Map<String, Object> data = new HashMap<>();
     private final String executionId;
     private final PipelineExecutionLease executionLease;
@@ -85,6 +87,7 @@ public class PipelineExecutionContext {
         return data.get(key);
     }
 
+    @Override
     public <T> T get(String key, Class<T> type) {
         validateKey(key);
         if (type == null) throw new IllegalArgumentException("Expected type must not be null");

@@ -6,12 +6,17 @@ import com.flowforge.etl.core.domain.PipelineStep;
 import com.flowforge.etl.core.domain.StepConfiguration;
 import com.flowforge.etl.core.domain.StepType;
 import org.junit.jupiter.api.Test;
+import com.flowforge.etl.core.outcome.ContextReader;
+import com.flowforge.etl.core.outcome.OutcomeDecision;
+import com.flowforge.etl.core.outcome.OutcomePolicy;
+import com.flowforge.etl.core.outcome.RecordCounts;
 import com.flowforge.etl.core.repository.InMemoryPipelineExecutionRepository;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 
@@ -65,27 +70,14 @@ class PipelineExecutorTest {
 
 
     @Test
-    void shouldPersistPartialSuccessAndCashRecordCounts() {
+    void shouldReportPartialSuccessAndRecordCountsDecidedByTheOutcomePolicy() {
         InMemoryPipelineExecutionRepository repository =
                 new InMemoryPipelineExecutionRepository();
-        StepExecutor validatingExecutor = new StepExecutor() {
-            @Override
-            public StepType supportedType() {
-                return StepType.TRANSFORM;
-            }
-
-            @Override
-            public void execute(PipelineStep step, PipelineExecutionContext context) {
-                context.put("cash.totalRecords", 100);
-                context.put("cash.validRecords", 83);
-                context.put("cash.rejectedRecords", 17);
-            }
-        };
         PipelineExecutor executor = new PipelineExecutor(
-                List.of(validatingExecutor), null, repository);
+                List.of(countingExecutor(100, 83, 17)), null, repository);
 
         PipelineExecutionResult result = executor.execute(createPipeline(List.of(
-                createStep("validate-cash", StepType.TRANSFORM, 1))));
+                createStep("count", StepType.TRANSFORM, 1)), new CountingPolicy()));
 
         assertEquals(PipelineStatus.PARTIAL_SUCCESS, result.status());
         assertEquals(100, result.totalRecords());
@@ -100,133 +92,92 @@ class PipelineExecutorTest {
     }
 
     @Test
-    void shouldFailWhenEveryCashRecordIsRejectedWithoutLosingCounts() {
-        StepExecutor validatingExecutor = new StepExecutor() {
-            @Override
-            public StepType supportedType() {
-                return StepType.TRANSFORM;
-            }
-
-            @Override
-            public void execute(PipelineStep step, PipelineExecutionContext context) {
-                context.put("cash.totalRecords", 100);
-                context.put("cash.validRecords", 0);
-                context.put("cash.rejectedRecords", 100);
-            }
-        };
-        PipelineExecutor executor = new PipelineExecutor(List.of(validatingExecutor));
+    void shouldFailWhenThePolicyFailsAfterAllStepsWithoutLosingCounts() {
+        PipelineExecutor executor = new PipelineExecutor(List.of(countingExecutor(100, 0, 100)));
 
         PipelineExecutionResult result = executor.execute(createPipeline(List.of(
-                createStep("validate-cash", StepType.TRANSFORM, 1))));
+                createStep("count", StepType.TRANSFORM, 1)), new CountingPolicy()));
 
         assertEquals(PipelineStatus.FAILED, result.status());
-        assertEquals("validate-cash", result.failedStepId());
+        assertEquals("count", result.failedStepId());
+        assertEquals("no valid records", result.errorMessage());
         assertEquals(100, result.totalRecords());
         assertEquals(0, result.validRecords());
         assertEquals(100, result.rejectedRecords());
-        assertTrue(result.errorMessage().contains("rejected all 100"));
+        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(0).status());
     }
 
     @Test
-    void shouldPersistAllRejectedCashRowsBeforeFailingAndSkipPublishing() {
+    void shouldStopAfterAStepWhenThePolicySaysSoAndSkipTheRest() {
         List<String> executedSteps = new ArrayList<>();
-        StepExecutor validator = new StepExecutor() {
+        OutcomePolicy stopAfterKeep = new OutcomePolicy() {
+            @Override
+            public Optional<OutcomeDecision.Failed> afterStep(String stepId, ContextReader context) {
+                return "keep".equals(stepId)
+                        ? Optional.of(new OutcomeDecision.Failed("check", "check failed"))
+                        : Optional.empty();
+            }
+
+            @Override
+            public OutcomeDecision afterAllSteps(ContextReader context) {
+                return OutcomeDecision.SUCCEEDED;
+            }
+        };
+        PipelineExecutor executor = new PipelineExecutor(List.of(
+                createExecutorWithConnector(StepType.TRANSFORM, "check", executedSteps),
+                createExecutorWithConnector(StepType.LOAD, "keep", executedSteps),
+                createExecutorWithConnector(StepType.LOAD, "publish", executedSteps)));
+
+        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
+                createStepWithConnector("check", StepType.TRANSFORM, 1, "check"),
+                createStepWithConnector("keep", StepType.LOAD, 2, "keep"),
+                createStepWithConnector("publish", StepType.LOAD, 3, "publish")), stopAfterKeep));
+
+        assertEquals(PipelineStatus.FAILED, result.status());
+        assertEquals("check", result.failedStepId());
+        assertEquals("check failed", result.errorMessage());
+        assertEquals(List.of("check", "keep"), executedSteps);
+        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(0).status());
+        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(1).status());
+        assertEquals(StepExecutionStatus.SKIPPED, result.stepHistory().get(2).status());
+        assertEquals("Not executed because step 'check' failed",
+                result.stepHistory().get(2).skipReason());
+    }
+
+    @Test
+    void shouldAttributeAPolicyFailureToTheRunningStepWhenTheNamedStepDidNotRun() {
+        OutcomePolicy failOnUnknownStep = context -> new OutcomeDecision.Failed("unknown", "rejected");
+        PipelineExecutor executor = new PipelineExecutor(List.of(countingExecutor(1, 1, 0)));
+
+        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
+                createStep("count", StepType.TRANSFORM, 1)), failOnUnknownStep));
+
+        assertEquals(PipelineStatus.FAILED, result.status());
+        assertEquals("count", result.failedStepId());
+    }
+
+    @Test
+    void shouldIgnoreBusinessContextKeysWithTheDefaultPolicy() {
+        StepExecutor writesCashLikeKeys = new StepExecutor() {
             @Override
             public StepType supportedType() {
                 return StepType.TRANSFORM;
             }
 
             @Override
-            public String connectorKey() {
-                return "cash-validator";
-            }
-
-            @Override
             public void execute(PipelineStep step, PipelineExecutionContext context) {
-                executedSteps.add(step.id());
-                context.put("cash.totalRecords", 2);
+                context.put("cash.rejectedRecords", 5);
                 context.put("cash.validRecords", 0);
-                context.put("cash.rejectedRecords", 2);
                 context.put("cash.processingStatus", "FAILED");
-                context.put("cash.validationErrorMessage", "2 invalid record(s)");
             }
         };
-        StepExecutor prepare = createExecutorWithConnector(
-                StepType.LOAD, "cash-front-csv-prepare", executedSteps);
-        StepExecutor persist = createExecutorWithConnector(
-                StepType.LOAD, "database", executedSteps);
-        StepExecutor publish = createExecutorWithConnector(
-                StepType.LOAD, "cash-output-publisher", executedSteps);
-        PipelineExecutor executor = new PipelineExecutor(
-                List.of(validator, prepare, persist, publish));
+        PipelineExecutor executor = new PipelineExecutor(List.of(writesCashLikeKeys));
 
         PipelineExecutionResult result = executor.execute(createPipeline(List.of(
-                createStepWithConnector("validate-cash", StepType.TRANSFORM, 1, "cash-validator"),
-                createStepWithConnector("prepare-front-cash", StepType.LOAD, 2, "cash-front-csv-prepare"),
-                createStepWithConnector("persist-cash", StepType.LOAD, 3, "database"),
-                createStepWithConnector("publish-front-cash", StepType.LOAD, 4, "cash-output-publisher"))));
+                createStep("persist-cash", StepType.TRANSFORM, 1))));
 
-        assertEquals(PipelineStatus.FAILED, result.status());
-        assertEquals("validate-cash", result.failedStepId());
-        assertEquals(2, result.totalRecords());
-        assertEquals(0, result.validRecords());
-        assertEquals(2, result.rejectedRecords());
-        assertEquals(List.of(
-                "validate-cash", "prepare-front-cash", "persist-cash"), executedSteps);
-        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(2).status());
-        assertEquals(StepExecutionStatus.SKIPPED, result.stepHistory().get(3).status());
-    }
-
-    @Test
-    void shouldPersistEmptyInputOutcomeAndSkipPublishing() {
-        List<String> executedSteps = new ArrayList<>();
-        StepExecutor validator = new StepExecutor() {
-            @Override
-            public StepType supportedType() {
-                return StepType.TRANSFORM;
-            }
-
-            @Override
-            public String connectorKey() {
-                return "cash-validator";
-            }
-
-            @Override
-            public void execute(PipelineStep step, PipelineExecutionContext context) {
-                executedSteps.add(step.id());
-                context.put("cash.totalRecords", 0);
-                context.put("cash.validRecords", 0);
-                context.put("cash.rejectedRecords", 0);
-                context.put("cash.processingStatus", "FAILED");
-                context.put("cash.validationErrorMessage",
-                        "Cash validation failed: input contains no data records");
-            }
-        };
-        StepExecutor prepare = createExecutorWithConnector(
-                StepType.LOAD, "cash-front-csv-prepare", executedSteps);
-        StepExecutor persist = createExecutorWithConnector(
-                StepType.LOAD, "database", executedSteps);
-        StepExecutor publish = createExecutorWithConnector(
-                StepType.LOAD, "cash-output-publisher", executedSteps);
-        PipelineExecutor executor = new PipelineExecutor(
-                List.of(validator, prepare, persist, publish));
-
-        PipelineExecutionResult result = executor.execute(createPipeline(List.of(
-                createStepWithConnector("validate-cash", StepType.TRANSFORM, 1, "cash-validator"),
-                createStepWithConnector("prepare-front-cash", StepType.LOAD, 2, "cash-front-csv-prepare"),
-                createStepWithConnector("persist-cash", StepType.LOAD, 3, "database"),
-                createStepWithConnector("publish-front-cash", StepType.LOAD, 4, "cash-output-publisher"))));
-
-        assertEquals(PipelineStatus.FAILED, result.status());
-        assertEquals("validate-cash", result.failedStepId());
-        assertEquals(0, result.totalRecords());
-        assertEquals(0, result.validRecords());
+        assertEquals(PipelineStatus.SUCCEEDED, result.status());
         assertEquals(0, result.rejectedRecords());
-        assertTrue(result.errorMessage().contains("no data records"));
-        assertEquals(List.of(
-                "validate-cash", "prepare-front-cash", "persist-cash"), executedSteps);
-        assertEquals(StepExecutionStatus.SUCCEEDED, result.stepHistory().get(2).status());
-        assertEquals(StepExecutionStatus.SKIPPED, result.stepHistory().get(3).status());
     }
 
     @Test
@@ -1499,5 +1450,45 @@ class PipelineExecutorTest {
                 "Pipeline used for unit tests",
                 steps
         );
+    }
+
+    private PipelineDefinition createPipeline(List<PipelineStep> steps, OutcomePolicy policy) {
+        return new PipelineDefinition(
+                "test-pipeline", "Test pipeline", "Pipeline used for unit tests", steps, policy);
+    }
+
+    private StepExecutor countingExecutor(int total, int valid, int rejected) {
+        return new StepExecutor() {
+            @Override
+            public StepType supportedType() {
+                return StepType.TRANSFORM;
+            }
+
+            @Override
+            public void execute(PipelineStep step, PipelineExecutionContext context) {
+                context.put("test.total", total);
+                context.put("test.valid", valid);
+                context.put("test.rejected", rejected);
+            }
+        };
+    }
+
+    /** Generic stand-in for a business policy: counts records and grades the outcome. */
+    private static final class CountingPolicy implements OutcomePolicy {
+        @Override
+        public OutcomeDecision afterAllSteps(ContextReader context) {
+            int valid = context.get("test.valid", Integer.class);
+            int rejected = context.get("test.rejected", Integer.class);
+            if (valid == 0) {
+                return new OutcomeDecision.Failed("count", "no valid records");
+            }
+            return rejected > 0 ? OutcomeDecision.PARTIALLY_SUCCEEDED : OutcomeDecision.SUCCEEDED;
+        }
+
+        @Override
+        public RecordCounts recordCounts(ContextReader context) {
+            return new RecordCounts(context.get("test.total", Integer.class),
+                    context.get("test.valid", Integer.class), context.get("test.rejected", Integer.class));
+        }
     }
 }

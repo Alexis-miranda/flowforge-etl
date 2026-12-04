@@ -1,6 +1,8 @@
 
 package com.flowforge.etl.core.domain;
 
+import com.flowforge.etl.core.outcome.OutcomePolicy;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -13,13 +15,20 @@ import java.util.Set;
  * @param name human-readable name of the pipeline
  * @param description optional description of the pipeline
  * @param steps ordered steps that make up the pipeline
+ * @param outcomePolicy business rules that turn the steps' results into the execution outcome
  */
 public record PipelineDefinition(
         String id,
         String name,
         String description,
-        List<PipelineStep> steps
+        List<PipelineStep> steps,
+        OutcomePolicy outcomePolicy
 ) {
+
+    /** Creates a pipeline that succeeds when all of its steps succeed. */
+    public PipelineDefinition(String id, String name, String description, List<PipelineStep> steps) {
+        this(id, name, description, steps, OutcomePolicy.allStepsMustSucceed());
+    }
 
     /**
      * Validates the pipeline properties and creates an immutable step list.
@@ -34,6 +43,7 @@ public record PipelineDefinition(
         }
 
         description = Objects.requireNonNullElse(description, "");
+        Objects.requireNonNull(outcomePolicy, "Pipeline outcome policy must not be null");
 
         Objects.requireNonNull(steps, "Pipeline steps must not be null");
         steps = List.copyOf(steps);

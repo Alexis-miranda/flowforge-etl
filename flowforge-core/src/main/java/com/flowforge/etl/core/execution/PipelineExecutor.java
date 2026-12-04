@@ -3,10 +3,14 @@ package com.flowforge.etl.core.execution;
 import com.flowforge.etl.core.domain.PipelineDefinition;
 import com.flowforge.etl.core.domain.PipelineStatus;
 import com.flowforge.etl.core.domain.PipelineStep;
+import com.flowforge.etl.core.outcome.OutcomeDecision;
+import com.flowforge.etl.core.outcome.OutcomePolicy;
+import com.flowforge.etl.core.outcome.RecordCounts;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -97,7 +101,7 @@ public class PipelineExecutor {
             try {
                 stepExecutor = executorRegistry.resolve(step);
             } catch (IllegalStateException exception) {
-                return failExecution(execution, pipeline.id(), step, index,
+                return failExecution(execution, pipeline, step, index,
                         steps, history, exception, stepStartedAt, context);
             }
             try {
@@ -105,7 +109,7 @@ public class PipelineExecutor {
             } catch (PipelineExecutionLeaseLostException lostLease) {
                 throw lostLease;
             } catch (RuntimeException exception) {
-                return failExecution(execution, pipeline.id(), step, index,
+                return failExecution(execution, pipeline, step, index,
                         steps, history, exception, stepStartedAt, context);
             }
             context.assertLeaseValid();
@@ -113,59 +117,60 @@ public class PipelineExecutor {
             persistence.persistStepFinish(execution.executionId(),
                     history.records().get(history.records().size() - 1));
 
-            // Even when every row is rejected, let persist-cash commit the
-            // rejected rows before terminating. The FRONT preparation step
-            // is a no-op for an empty valid-record list.
-            String processingStatus = context.get("cash.processingStatus", String.class);
-            if ("FAILED".equals(processingStatus) && "persist-cash".equals(step.id())) {
-                String validationError = context.get(
-                        "cash.validationErrorMessage", String.class);
-                String message = validationError == null
-                        ? "Cash validation failed" : validationError;
-                PipelineStep validationStep = steps.stream()
-                        .filter(candidate -> "validate-cash".equals(candidate.id()))
-                        .findFirst()
-                        .orElse(step);
-                history.recordSkippedAfterFailure(steps, index, validationStep);
-                List<StepExecutionRecord> records = history.records();
-                for (int skippedIndex = index + 1;
-                     skippedIndex < records.size(); skippedIndex++) {
-                    persistence.persistStepFinish(
-                            execution.executionId(), records.get(skippedIndex));
-                }
-                execution.fail();
-                notifyStatus(pipeline.id(), execution.status());
-                return persistence.persistResult(toResult(
-                        execution, "validate-cash", message, history, context));
+            Optional<OutcomeDecision.Failed> earlyFailure =
+                    pipeline.outcomePolicy().afterStep(step.id(), context);
+            if (earlyFailure.isPresent()) {
+                return failByOutcome(execution, pipeline, steps, index, earlyFailure.get(),
+                        history, context);
             }
         }
         context.assertLeaseValid();
-        Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
-        Integer validRecords = context.get("cash.validRecords", Integer.class);
-        if (rejectedRecords != null && rejectedRecords > 0
-                && validRecords != null && validRecords == 0) {
-            String error = "Cash validation rejected all "
-                    + rejectedRecords + " record(s); no valid records were available to publish";
-            execution.fail();
-            notifyStatus(pipeline.id(), execution.status());
-            return persistence.persistResult(toResult(
-                    execution, "validate-cash", error, history, context));
-        }
-        if (rejectedRecords != null && rejectedRecords > 0
-                && validRecords != null && validRecords > 0) {
-            execution.completePartiallySuccessfully();
-        } else {
-            execution.completeSuccessfully();
+        OutcomeDecision decision = pipeline.outcomePolicy().afterAllSteps(context);
+        switch (decision) {
+            case OutcomeDecision.Failed failed -> {
+                return failByOutcome(execution, pipeline, steps, steps.size() - 1, failed,
+                        history, context);
+            }
+            case OutcomeDecision.PartiallySucceeded partial -> execution.completePartiallySuccessfully();
+            case OutcomeDecision.Succeeded succeeded -> execution.completeSuccessfully();
         }
         notifyStatus(pipeline.id(), execution.status());
-        return persistence.persistResult(toResult(execution, null, null, history, context));
+        return persistence.persistResult(toResult(execution, null, null, history, pipeline, context));
+    }
+
+    /**
+     * Fails an execution whose steps all succeeded so far, as decided by its outcome policy.
+     * Steps after {@code lastExecutedIndex} are recorded as skipped. The failure is attributed
+     * to the step the policy names when that step succeeded in this run; otherwise to the last
+     * executed step, so the persisted history always identifies a real step.
+     */
+    private PipelineExecutionResult failByOutcome(PipelineExecution execution, PipelineDefinition pipeline,
+            List<PipelineStep> steps, int lastExecutedIndex, OutcomeDecision.Failed failed,
+            StepExecutionHistory history, PipelineExecutionContext context) {
+        if (lastExecutedIndex < 0) {
+            throw new IllegalStateException("Outcome policy of pipeline " + pipeline.id()
+                    + " failed an execution that ran no steps");
+        }
+        PipelineStep attributedStep = steps.subList(0, lastExecutedIndex + 1).stream()
+                .filter(candidate -> candidate.id().equals(failed.attributedStepId()))
+                .findFirst()
+                .orElse(steps.get(lastExecutedIndex));
+        history.recordSkippedAfterFailure(steps, lastExecutedIndex, attributedStep);
+        List<StepExecutionRecord> records = history.records();
+        for (int skippedIndex = lastExecutedIndex + 1; skippedIndex < records.size(); skippedIndex++) {
+            persistence.persistStepFinish(execution.executionId(), records.get(skippedIndex));
+        }
+        execution.fail();
+        notifyStatus(pipeline.id(), execution.status());
+        return persistence.persistResult(toResult(
+                execution, attributedStep.id(), failed.message(), history, pipeline, context));
     }
 
     private void validatePipeline(PipelineDefinition pipeline) {
         if (pipeline == null) throw new IllegalArgumentException("Pipeline must not be null");
     }
 
-    private PipelineExecutionResult failExecution(PipelineExecution execution, String pipelineId,
+    private PipelineExecutionResult failExecution(PipelineExecution execution, PipelineDefinition pipeline,
             PipelineStep failedStep, int failedIndex, List<PipelineStep> steps,
             StepExecutionHistory history, RuntimeException exception, Instant stepStartedAt,
             PipelineExecutionContext context) {
@@ -176,23 +181,18 @@ public class PipelineExecutor {
             persistence.persistStepFinish(execution.executionId(), records.get(index));
         }
         execution.fail();
-        notifyStatus(pipelineId, execution.status());
-        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history, context));
+        notifyStatus(pipeline.id(), execution.status());
+        return persistence.persistResult(toResult(
+                execution, failedStep.id(), errorMessage, history, pipeline, context));
     }
 
     private PipelineExecutionResult toResult(PipelineExecution execution, String failedStepId,
-            String errorMessage, StepExecutionHistory history,
+            String errorMessage, StepExecutionHistory history, PipelineDefinition pipeline,
             PipelineExecutionContext context) {
-        int total = context == null ? 0 : valueOrZero(context.get("cash.totalRecords", Integer.class));
-        int valid = context == null ? 0 : valueOrZero(context.get("cash.validRecords", Integer.class));
-        int rejected = context == null ? 0 : valueOrZero(context.get("cash.rejectedRecords", Integer.class));
+        RecordCounts counts = pipeline.outcomePolicy().recordCounts(context);
         return new PipelineExecutionResult(execution.executionId(), execution.pipelineId(),
                 execution.status(), failedStepId, errorMessage, execution.startedAt(),
-                execution.finishedAt(), history.records(), total, valid, rejected);
-    }
-
-    private int valueOrZero(Integer value) {
-        return value == null ? 0 : value;
+                execution.finishedAt(), history.records(), counts.total(), counts.valid(), counts.rejected());
     }
 
     /** Notifies the listener without interrupting execution if it fails. */

@@ -143,7 +143,8 @@ public final class CashPipelineDefinitionFactory {
                                         "sourceFile", sourceFile
                                 ))
                         )
-                )
+                ),
+                new CashOutcomePolicy()
         );
     }
 
