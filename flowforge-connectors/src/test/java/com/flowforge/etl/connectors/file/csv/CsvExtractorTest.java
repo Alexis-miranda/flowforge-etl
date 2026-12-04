@@ -267,6 +267,90 @@ class CsvExtractorTest {
         );
     }
     @Test
+    void shouldRejectEmptyCsvWithoutHeader() throws Exception {
+        Path csvFile = tempDir.resolve("empty.csv");
+        Files.writeString(csvFile, "");
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertEquals("CSV file is missing a header row", exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectCsvWithHeaderButNoDataRecords() throws Exception {
+        Path csvFile = tempDir.resolve("header-only.csv");
+        Files.writeString(
+                csvFile,
+                "accountCode,adjustmentId,currency,amount\n"
+        );
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertEquals(
+                "CSV file contains a header but no data records",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void shouldRejectCsvWithoutExpectedHeader() throws Exception {
+        Path csvFile = tempDir.resolve("data-without-header.csv");
+        Files.writeString(
+                csvFile,
+                "ACC-1,ADJ-1,USD,100\n"
+        );
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> new CsvExtractor().execute(step, new PipelineExecutionContext())
+        );
+
+        assertTrue(exception.getMessage().contains("Missing required CSV headers"));
+    }
+
+    @Test
     void shouldSupportExtractStepType() {
         CsvExtractor extractor = new CsvExtractor();
 
@@ -428,6 +512,38 @@ class CsvExtractorTest {
 
             recordsVerified = true;
         }
+    }
+
+    @Test
+    void shouldExtractHeaderlessCashCsvUsingConfiguredColumnOrder() throws Exception {
+        Path csvFile = tempDir.resolve("cash-without-header.csv");
+        Files.writeString(csvFile, "ACC-1;ADJ-1;CHF;12.50\n");
+
+        PipelineStep step = new PipelineStep(
+                "extract-cash",
+                "Extract input CSV",
+                StepType.EXTRACT,
+                1,
+                new StepConfiguration(Map.of(
+                        "path", csvFile.toString(),
+                        "outputKey", "rawCashRecords",
+                        "delimiter", ";",
+                        "hasHeader", "false",
+                        "requiredHeaders", "accountCode,adjustmentId,currency,amount"
+                ))
+        );
+
+        PipelineExecutionContext context = new PipelineExecutionContext();
+        new CsvExtractor().execute(step, context);
+
+        List<?> records = (List<?>) context.get("rawCashRecords");
+        assertEquals(1, records.size());
+        assertEquals(Map.of(
+                "accountCode", "ACC-1",
+                "adjustmentId", "ADJ-1",
+                "currency", "CHF",
+                "amount", "12.50"
+        ), records.get(0));
     }
 
     @Test

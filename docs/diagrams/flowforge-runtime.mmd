@@ -1,0 +1,60 @@
+flowchart LR
+    subgraph UI["Presentation"]
+        DASH["React + TypeScript Dashboard"]
+    end
+
+    subgraph API["Spring Boot API"]
+        AUTH["HTTP Basic + ADMIN / VIEWER"]
+        REST["REST API<br/>Upload / Submit / Query"]
+        OUTBOX["PostgreSQL Outbox Dispatcher"]
+    end
+
+    subgraph DATA["PostgreSQL"]
+        USERS[("flowforge_app_user")]
+        EXEC[("Execution + Step Audit")]
+        REQ[("Execution Request + Outbox")]
+        CASH[("Cash Staging / Rejected / Master")]
+        DELIVERY[("Load Control + Output Delivery")]
+        LEASE[("Execution Lease")]
+    end
+
+    subgraph MQ["RabbitMQ"]
+        QUEUE[["Main Request Queue"]]
+        RETRY[["Retry Queue"]]
+        DLQ[["Dead-letter Queue"]]
+    end
+
+    subgraph WORKER["Cash Worker"]
+        CONSUMER["Request Consumer + Lease Handler"]
+        PIPELINE["Cash ETL Pipeline"]
+        EXTRACT["Extract CSV"]
+        VALIDATE["Validate / Classify"]
+        PREPARE["Prepare FRONT CSV"]
+        PERSIST["Persist accepted + rejected"]
+        PUBLISH["Publish local artifact"]
+    end
+
+    FS[("Local filesystem<br/>Uploads + FRONT output")]
+
+    DASH --> AUTH
+    AUTH <--> USERS
+    AUTH --> REST
+    REST <--> EXEC
+    REST --> REQ
+    REST --> FS
+    OUTBOX <--> REQ
+    OUTBOX --> QUEUE
+    QUEUE --> CONSUMER
+    CONSUMER <--> LEASE
+    CONSUMER --> PIPELINE
+    PIPELINE --> EXTRACT --> VALIDATE --> PREPARE --> PERSIST --> PUBLISH
+    EXTRACT <--> FS
+    PERSIST --> CASH
+    PERSIST --> DELIVERY
+    PUBLISH --> FS
+    CONSUMER --> RETRY
+    RETRY --> QUEUE
+    CONSUMER --> DLQ
+    REST --> DASH
+    EXEC --> DASH
+    CASH --> DASH

@@ -76,6 +76,49 @@ class CashValidatorTest {
     }
 
     @Test
+    void shouldMarkAllRejectedRecordsAsFailedAndKeepTheirCounts() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("XYZ"),
+                cashRecordWithCurrency("ABC")
+        ));
+
+        validator.execute(step, context);
+
+        assertTrue(context.get("valid", List.class).isEmpty());
+        assertEquals(2, context.get("rejected", List.class).size());
+        assertEquals(2, context.get("cash.totalRecords", Integer.class));
+        assertEquals(0, context.get("cash.validRecords", Integer.class));
+        assertEquals(2, context.get("cash.rejectedRecords", Integer.class));
+        assertEquals("FAILED", context.get("cash.processingStatus", String.class));
+        assertTrue(context.get("cash.validationErrorMessage", String.class)
+                .contains("2 invalid record(s)"));
+    }
+
+    @Test
+    void shouldMarkEmptyInputAsFailed() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of());
+
+        validator.execute(step, context);
+
+        assertEquals(0, context.get("cash.totalRecords", Integer.class));
+        assertEquals("FAILED", context.get("cash.processingStatus", String.class));
+        assertTrue(context.get("cash.validationErrorMessage", String.class)
+                .contains("no data records"));
+    }
+
+    @Test
     void shouldAcceptConfiguredCurrenciesCaseInsensitively() {
         var step = step(Map.of(
                 "inputKey", "cash",
@@ -241,6 +284,89 @@ class CashValidatorTest {
         assertEquals(
                 "Amount must be zero or positive: -100",
                 ((Map<?, ?>) rejected.get(1)).get("rejectionReason")
+        );
+    }
+
+    @Test
+    void shouldAcceptIso4217CurrenciesBeyondTheFormerFourCurrencyAllowlist() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("JPY"),
+                cashRecordWithCurrency("CAD"),
+                cashRecordWithCurrency("AUD")
+        ));
+
+        validator.execute(step, context);
+
+        assertEquals(3, context.get("valid", List.class).size());
+        assertTrue(context.get("rejected", List.class).isEmpty());
+    }
+
+    @Test
+    void shouldRejectNonIsoCurrencyCodesWhenStrictValidationIsEnabled() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected",
+                "failOnRejected", "true"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(
+                cashRecordWithCurrency("USD"),
+                cashRecordWithCurrency("XYZ"),
+                cashRecordWithCurrency("ABC")
+        ));
+
+        assertDoesNotThrow(() -> validator.execute(step, context));
+
+        assertEquals(1, context.get("valid", List.class).size());
+        assertEquals(2, context.get("rejected", List.class).size());
+        assertEquals(3, context.get("cash.totalRecords", Integer.class));
+        assertEquals(1, context.get("cash.validRecords", Integer.class));
+        assertEquals(2, context.get("cash.rejectedRecords", Integer.class));
+        assertEquals("PARTIAL_SUCCESS", context.get("cash.processingStatus", String.class));
+        assertEquals("Unsupported currency: XYZ",
+                ((Map<?, ?>) ((List<?>) context.get("rejected", List.class)).get(0))
+                        .get("rejectionReason"));
+        assertEquals("Unsupported currency: ABC",
+                ((Map<?, ?>) ((List<?>) context.get("rejected", List.class)).get(1))
+                        .get("rejectionReason"));
+    }
+
+    @Test
+    void shouldRejectUnknownCurrencyInConfiguredAllowlist() {
+        var step = step(Map.of(
+                "inputKey", "cash",
+                "validOutputKey", "valid",
+                "rejectedOutputKey", "rejected",
+                "allowedCurrencies", "EUR,XYZ"
+        ));
+
+        var context = new PipelineExecutionContext();
+        context.put("cash", List.of(cashRecordWithCurrency("EUR")));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> validator.execute(step, context)
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "not a recognized ISO 4217 code: XYZ"));
+    }
+
+    private Map<String, String> cashRecordWithCurrency(String currency) {
+        return Map.of(
+                "accountCode", "ACC001",
+                "adjustmentId", "ADJ001",
+                "currency", currency,
+                "amount", "10.00"
         );
     }
 

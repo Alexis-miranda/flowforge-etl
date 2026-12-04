@@ -10,15 +10,21 @@ CREATE TABLE dbo.ETLExecution
     ErrorMessage NVARCHAR(MAX)   NULL,
     StartedAt    DATETIME2(7)    NOT NULL,
     FinishedAt   DATETIME2(7)    NULL,
+    TotalRecords INT NOT NULL CONSTRAINT DF_ETLExecution_TotalRecords DEFAULT 0,
+    ValidRecords INT NOT NULL CONSTRAINT DF_ETLExecution_ValidRecords DEFAULT 0,
+    RejectedRecords INT NOT NULL CONSTRAINT DF_ETLExecution_RejectedRecords DEFAULT 0,
 
     CONSTRAINT PK_ETLExecution
         PRIMARY KEY (ExecutionId),
 
     CONSTRAINT CK_ETLExecution_Status
-        CHECK (Status IN ('RUNNING', 'SUCCEEDED', 'FAILED')),
+        CHECK (Status IN ('RUNNING', 'SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')),
 
     CONSTRAINT CK_ETLExecution_Timestamps
-        CHECK (FinishedAt IS NULL OR FinishedAt >= StartedAt)
+        CHECK (FinishedAt IS NULL OR FinishedAt >= StartedAt),
+    CONSTRAINT CK_ETLExecution_RecordCounts
+        CHECK (TotalRecords >= 0 AND ValidRecords >= 0 AND RejectedRecords >= 0
+            AND TotalRecords = ValidRecords + RejectedRecords)
 );
 END;
 GO

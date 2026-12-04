@@ -9,6 +9,7 @@ import com.flowforge.etl.core.execution.StepExecutor;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,9 +17,6 @@ import java.util.Map;
 import java.util.Set;
 
 public class CashValidator implements StepExecutor {
-
-    private static final Set<String> DEFAULT_CURRENCIES =
-            Set.of("EUR", "USD", "GBP", "CHF");
 
     private static final String SOURCE_ROW_NUMBER = "_sourceRowNumber";
 
@@ -95,6 +93,18 @@ public class CashValidator implements StepExecutor {
 
         context.put(validOutputKey, List.copyOf(validRecords));
         context.put(rejectedOutputKey, List.copyOf(rejectedRecords));
+        context.put("cash.totalRecords", records.size());
+        context.put("cash.validRecords", validRecords.size());
+        context.put("cash.rejectedRecords", rejectedRecords.size());
+        String processingStatus = records.isEmpty() || validRecords.isEmpty()
+                ? "FAILED"
+                : rejectedRecords.isEmpty() ? "SUCCEEDED" : "PARTIAL_SUCCESS";
+        context.put("cash.processingStatus", processingStatus);
+        if ("FAILED".equals(processingStatus)) {
+            context.put("cash.validationErrorMessage", records.isEmpty()
+                    ? "Cash validation failed: input contains no data records"
+                    : rejectionSummary(rejectedRecords));
+        }
     }
 
     private String validate(
@@ -150,8 +160,12 @@ public class CashValidator implements StepExecutor {
     private Set<String> configuredCurrencies(PipelineStep step) {
         String value = step.configuration().get("allowedCurrencies");
 
+        Set<String> isoCurrencies = Currency.getAvailableCurrencies().stream()
+                .map(Currency::getCurrencyCode)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
         if (value == null || value.isBlank()) {
-            return DEFAULT_CURRENCIES;
+            return isoCurrencies;
         }
 
         Set<String> currencies = new java.util.HashSet<>();
@@ -160,6 +174,11 @@ public class CashValidator implements StepExecutor {
             String normalized = currency.trim().toUpperCase(Locale.ROOT);
 
             if (!normalized.isEmpty()) {
+                if (!isoCurrencies.contains(normalized)) {
+                    throw new IllegalArgumentException(
+                            "Configured currency is not a recognized ISO 4217 code: "
+                                    + normalized);
+                }
                 currencies.add(normalized);
             }
         }
@@ -170,6 +189,24 @@ public class CashValidator implements StepExecutor {
         }
 
         return Set.copyOf(currencies);
+    }
+
+    private String rejectionSummary(
+            List<Map<String, String>> rejectedRecords) {
+        String details = rejectedRecords.stream()
+                .limit(10)
+                .map(record -> "row "
+                        + record.get(SOURCE_ROW_NUMBER)
+                        + ": " + record.get("rejectionReason"))
+                .collect(java.util.stream.Collectors.joining("; "));
+
+        String remainder = rejectedRecords.size() > 10
+                ? "; and " + (rejectedRecords.size() - 10) + " more"
+                : "";
+
+        return "Cash validation failed: "
+                + rejectedRecords.size()
+                + " invalid record(s): " + details + remainder;
     }
 
     private String requiredProperty(PipelineStep step, String name) {

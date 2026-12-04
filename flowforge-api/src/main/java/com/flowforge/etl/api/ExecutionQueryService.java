@@ -1,6 +1,8 @@
 package com.flowforge.etl.api;
 
 import com.flowforge.etl.core.execution.PersistedStepExecution;
+import com.flowforge.etl.core.execution.RejectedCashRecord;
+import com.flowforge.etl.core.execution.PersistedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
 import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
@@ -28,18 +30,19 @@ public final class ExecutionQueryService {
 
     public Optional<ExecutionStatus> findStatus(UUID executionId) {
         Objects.requireNonNull(executionId, "Execution ID must not be null");
+        Optional<PipelineExecutionRequestStatus> request = requests.findRequestStatus(executionId);
         Optional<PipelineExecutionSnapshot> snapshot =
                 executions.findSnapshotByExecutionId(executionId.toString());
         if (snapshot.isPresent()) {
-            PipelineExecutionSnapshot value = snapshot.get();
-            Instant requestedAt = requests.findRequestStatus(executionId)
-                    .map(PipelineExecutionRequestStatus::requestedAt)
-                    .orElse(null);
-            return Optional.of(toStatus(executionId, value, requestedAt));
+            PipelineExecutionRequestStatus accepted = request.orElse(null);
+            return Optional.of(toStatus(
+                    executionId,
+                    snapshot.get(),
+                    accepted == null ? null : accepted.requestedAt(),
+                    accepted == null ? null : accepted.sourceFile()));
         }
 
-        return requests.findRequestStatus(executionId)
-                .map(ExecutionQueryService::queuedStatus);
+        return request.map(ExecutionQueryService::queuedStatus);
     }
 
     /**
@@ -56,7 +59,7 @@ public final class ExecutionQueryService {
             Optional<PipelineExecutionSnapshot> snapshot =
                     executions.findSnapshotByExecutionId(request.executionId().toString());
             recent.add(snapshot
-                    .map(value -> toStatus(request.executionId(), value, request.requestedAt()))
+                    .map(value -> toStatus(request.executionId(), value, request.requestedAt(), request.sourceFile()))
                     .orElseGet(() -> queuedStatus(request)));
         }
         return List.copyOf(recent);
@@ -69,10 +72,29 @@ public final class ExecutionQueryService {
                 executions.findStepExecutions(executionId.toString())));
     }
 
+    public Optional<ExecutionCashRecords> findCashRecords(UUID executionId) {
+        return findStatus(executionId).map(status -> new ExecutionCashRecords(
+                status.executionId(),
+                status.sourceFile(),
+                status.sourceFile() == null
+                        ? List.of()
+                        : executions.findCashRecords(status.sourceFile())));
+    }
+
+    public Optional<ExecutionRejectedRecords> findRejectedRecords(UUID executionId) {
+        return findStatus(executionId).map(status -> new ExecutionRejectedRecords(
+                status.executionId(),
+                status.sourceFile(),
+                status.sourceFile() == null
+                        ? List.of()
+                        : executions.findRejectedCashRecords(status.sourceFile())));
+    }
+
     private static ExecutionStatus toStatus(
             UUID executionId,
             PipelineExecutionSnapshot snapshot,
-            Instant requestedAt) {
+            Instant requestedAt,
+            String sourceFile) {
         return new ExecutionStatus(
                 executionId.toString(),
                 snapshot.pipelineId(),
@@ -81,7 +103,11 @@ public final class ExecutionQueryService {
                 snapshot.errorMessage(),
                 snapshot.startedAt(),
                 snapshot.finishedAt(),
-                requestedAt);
+                requestedAt,
+                sourceFile,
+                snapshot.totalRecords(),
+                snapshot.validRecords(),
+                snapshot.rejectedRecords());
     }
 
     private static ExecutionStatus queuedStatus(PipelineExecutionRequestStatus request) {
@@ -94,7 +120,9 @@ public final class ExecutionQueryService {
                 request.lastError(),
                 null,
                 null,
-                request.requestedAt());
+                request.requestedAt(),
+                request.sourceFile(),
+                0, 0, 0);
     }
 
     public record ExecutionStatus(
@@ -105,7 +133,29 @@ public final class ExecutionQueryService {
             String errorMessage,
             Instant startedAt,
             Instant finishedAt,
-            Instant requestedAt) { }
+            Instant requestedAt,
+            String sourceFile,
+            int totalRecords,
+            int validRecords,
+            int rejectedRecords) { }
+
+    public record ExecutionCashRecords(
+            String executionId,
+            String sourceFile,
+            List<PersistedCashRecord> records) {
+        public ExecutionCashRecords {
+            records = List.copyOf(records);
+        }
+    }
+
+    public record ExecutionRejectedRecords(
+            String executionId,
+            String sourceFile,
+            List<RejectedCashRecord> records) {
+        public ExecutionRejectedRecords {
+            records = List.copyOf(records);
+        }
+    }
 
     public record ExecutionSteps(
             String executionId,

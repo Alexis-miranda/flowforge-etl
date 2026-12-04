@@ -21,7 +21,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify (Java 21 + SQL Server)
+    # SQL Server is an alternative adapter, not the primary database: run it on demand only.
+    name: Verify (Java 21 + SQL Server, manual)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -51,6 +53,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
+      FLOWFORGE_DB_PROVIDER: sqlserver
       MSSQL_SA_PASSWORD: "FlowForge_CI_2026!Strong"
       FLOWFORGE_DB_JDBC_URL: "jdbc:sqlserver://localhost:1433;databaseName=FlowForgeETL_Dev;encrypt=true;trustServerCertificate=true"
       FLOWFORGE_DB_USER: sa
@@ -139,3 +142,48 @@ jobs:
       - name: Build dashboard
         working-directory: frontend
         run: npm run build
+
+  postgresql:
+    name: Verify PostgreSQL persistence and Java build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FLOWFORGE_DB_PROVIDER: postgresql
+      FLOWFORGE_DB_JDBC_URL: jdbc:postgresql://localhost:5432/flowforge
+      FLOWFORGE_DB_USER: flowforge
+      FLOWFORGE_DB_PASSWORD: flowforge-ci
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: flowforge
+          POSTGRES_USER: flowforge
+          POSTGRES_PASSWORD: flowforge-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flowforge -d flowforge"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Apply PostgreSQL migrations with Flyway
+        run: |
+          set -euo pipefail
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:migrate
+          # A second run must find nothing to apply.
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:migrate
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:info
+
+      - name: Build and run all tests against PostgreSQL
+        run: mvn --batch-mode --no-transfer-progress clean verify

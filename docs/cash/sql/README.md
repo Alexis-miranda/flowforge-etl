@@ -1,16 +1,19 @@
-# SQL Server setup
+# Cash database setup
 
-The first FlowForge Cash workflow expects a SQL Server database named
-`FlowForgeETL_Dev`.
+**PostgreSQL is the default development provider for the current Cash MVP.** For a fresh local PostgreSQL database, follow [PostgreSQL setup](../../postgresql/README.md) and apply the Flyway migrations.
 
-## 1. Create the database
+The SQL Server scripts in this directory remain available for the alternative/legacy SQL Server Cash adapter. They are not required for the default PostgreSQL setup and do not migrate data between database engines.
 
-Create an empty database named `FlowForgeETL_Dev` in your SQL Server instance.
-The schema scripts below do not create the database itself.
+## PostgreSQL (default)
 
-## 2. Execute the required scripts
+1. Create a dedicated database named `flowforge`.
+2. Run `mvn -N flyway:migrate` from the repository root, or start the API, which applies the migrations on startup.
 
-Run these scripts against `FlowForgeETL_Dev`, in this order:
+See [PostgreSQL setup](../../postgresql/README.md) for connection variables and commands.
+
+## SQL Server alternative
+
+The legacy Cash workflow expects a database named `FlowForgeETL_Dev`. Create it separately, then execute the following scripts in order:
 
 1. `01-cash-staging-schema.sql`
 2. `03-cash-rejected-schema.sql`
@@ -18,62 +21,21 @@ Run these scripts against `FlowForgeETL_Dev`, in this order:
 4. `05-cash-load-control-schema.sql`
 5. `06-cash-output-delivery-schema.sql`
 6. `07-etl-execution-schema.sql`
-7. `../../sql/07-etl-execution-lease-independent-schema.sql` (required for asynchronous worker leases)
+7. `../../sql/07-etl-execution-lease-independent-schema.sql`
 8. `08-cash-output-artifact-metadata.sql`
-9. `../../sql/05-pipeline-step-execution-schema.sql` (durable step audit)
-10. `../../sql/06-pipeline-request-outbox-schema.sql` (asynchronous execution request outbox)
+9. `../../sql/05-pipeline-step-execution-schema.sql`
+10. `../../sql/06-pipeline-request-outbox-schema.sql`
 
-The optional `02-cash-reconciliation-schema.sql` creates reconciliation
-tables, but the first Cash ETL workflow does not use them.
+The optional `02-cash-reconciliation-schema.sql` creates reconciliation tables; the first Cash workflow does not use them.
 
-The scripts are intended to be repeatable for an existing installation where
-the relevant tables already exist. Review any existing table definitions
-before applying schema changes to a database containing business data.
-
-## 3. Configure the application
-
-Set these environment variables for the process that runs Maven or the Cash CLI:
-
-- `FLOWFORGE_DB_JDBC_URL`
-- `FLOWFORGE_DB_USER`
-- `FLOWFORGE_DB_PASSWORD`
-
-Example JDBC URL for a local development SQL Server:
+Configure `FLOWFORGE_DB_PROVIDER=sqlserver` and the SQL Server JDBC URL, username and password. Example local-only JDBC URL:
 
 ```text
 jdbc:sqlserver://localhost:1433;databaseName=FlowForgeETL_Dev;encrypt=true;trustServerCertificate=true
 ```
 
-The `trustServerCertificate=true` option is shown only as a local-development
-example. For shared or production environments, configure a trusted TLS
-certificate and do not bypass certificate validation.
+For shared/production environments, configure trusted TLS certificates and do not bypass certificate validation.
 
-Use a dedicated SQL Server login with only the permissions required by the
-workflow. The application needs to read and write the Cash staging, rejected,
-master audit, load-control, output-delivery, and pipeline execution tables.
+## Safety
 
-Never commit credentials or put them in source files.
-
-## 4. Run the full test suite against SQL Server
-
-After the schema is installed and the three environment variables are set,
-run from the repository root:
-
-```bash
-mvn --batch-mode clean verify
-```
-
-This enables the SQL Server integration tests. The RabbitMQ/SQL Server
-asynchronous execution integration tests also require
-`FLOWFORGE_TEST_RABBITMQ_URI`; they are skipped when that variable is absent.
-GitHub Actions starts disposable RabbitMQ and SQL Server service containers and
-runs these tests against both real services. Tests for external SFTP
-infrastructure remain optional and are skipped unless a test SFTP server is
-configured.
-
-The Cash end-to-end integration test inserts uniquely identified rows and
-removes its test data in a `finally` block. Run the suite against a dedicated
-development/test database, never against production data.
-
-GitHub Actions uses a disposable SQL Server service container, initializes
-these same schema scripts, and runs the full Maven verification.
+Use a dedicated development/test database. Review existing table definitions before applying schema changes to a database containing business data. Never commit credentials. The SQL Server scripts are repeatable for their intended schema, but they are not a data migration from PostgreSQL.

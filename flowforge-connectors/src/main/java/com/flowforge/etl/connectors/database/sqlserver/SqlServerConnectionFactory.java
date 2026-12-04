@@ -19,7 +19,9 @@ public final class SqlServerConnectionFactory {
 
     /** Returns whether all required connection variables are configured. */
     public static boolean isConfigured() {
-        return isSet(JDBC_URL_ENV) && isSet(USER_ENV) && isSet(PASSWORD_ENV);
+        String url = System.getenv(JDBC_URL_ENV);
+        return url != null && url.startsWith("jdbc:sqlserver:")
+                && isSet(USER_ENV) && isSet(PASSWORD_ENV);
     }
 
     /** Opens a connection without logging credentials or the JDBC URL. */

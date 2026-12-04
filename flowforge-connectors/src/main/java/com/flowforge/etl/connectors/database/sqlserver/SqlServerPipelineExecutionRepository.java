@@ -3,6 +3,8 @@ package com.flowforge.etl.connectors.database.sqlserver;
 
 import com.flowforge.etl.core.domain.PipelineStatus;
 import com.flowforge.etl.core.execution.PipelineExecutionResult;
+import com.flowforge.etl.core.execution.RejectedCashRecord;
+import com.flowforge.etl.core.execution.PersistedCashRecord;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.PersistedStepExecutionStatus;
@@ -33,14 +35,16 @@ public final class SqlServerPipelineExecutionRepository
     private static final String INSERT_SQL = """
             INSERT INTO dbo.ETLExecution
                 (ExecutionId, PipelineId, Status, FailedStepId,
-                 ErrorMessage, StartedAt, FinishedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ErrorMessage, StartedAt, FinishedAt, TotalRecords,
+                 ValidRecords, RejectedRecords)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE_RUNNING_SQL = """
             UPDATE dbo.ETLExecution
             SET Status = ?, FailedStepId = ?, ErrorMessage = ?,
-                StartedAt = ?, FinishedAt = ?
+                StartedAt = ?, FinishedAt = ?, TotalRecords = ?,
+                ValidRecords = ?, RejectedRecords = ?
             WHERE ExecutionId = ?
               AND PipelineId = ?
               AND Status = 'RUNNING'
@@ -56,36 +60,41 @@ public final class SqlServerPipelineExecutionRepository
           AND (ErrorMessage = ? OR (ErrorMessage IS NULL AND ? IS NULL))
           AND StartedAt = ?
           AND FinishedAt = ?
+          AND TotalRecords = ? AND ValidRecords = ? AND RejectedRecords = ?
         """;
 
     private static final String FIND_SNAPSHOT_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE ExecutionId = ?
             """;
     private static final String FIND_SNAPSHOTS_BY_PIPELINE_SQL = """
         SELECT ExecutionId, PipelineId, Status, FailedStepId,
-               ErrorMessage, StartedAt, FinishedAt
+               ErrorMessage, StartedAt, FinishedAt,
+               TotalRecords, ValidRecords, RejectedRecords
         FROM dbo.ETLExecution
         WHERE PipelineId = ?
         ORDER BY StartedAt DESC
         """;
     private static final String FIND_RESULTS_BY_PIPELINE_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE PipelineId = ?
-              AND Status IN ('SUCCEEDED', 'FAILED')
+              AND Status IN ('SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')
             ORDER BY StartedAt DESC
             """;
 
     private static final String FIND_RESULT_SQL = """
             SELECT ExecutionId, PipelineId, Status, FailedStepId,
-                   ErrorMessage, StartedAt, FinishedAt
+                   ErrorMessage, StartedAt, FinishedAt,
+                   TotalRecords, ValidRecords, RejectedRecords
             FROM dbo.ETLExecution
             WHERE ExecutionId = ?
-              AND Status IN ('SUCCEEDED', 'FAILED')
+              AND Status IN ('SUCCEEDED', 'PARTIAL_SUCCESS', 'FAILED')
             """;
 
     @Override
@@ -154,8 +163,11 @@ public final class SqlServerPipelineExecutionRepository
             statement.setString(3, snapshot.errorMessage());
             statement.setTimestamp(4, Timestamp.from(snapshot.startedAt()));
             setFinishedAt(statement, 5, snapshot.finishedAt());
-            statement.setString(6, snapshot.executionId());
-            statement.setString(7, snapshot.pipelineId());
+            statement.setInt(6, snapshot.totalRecords());
+            statement.setInt(7, snapshot.validRecords());
+            statement.setInt(8, snapshot.rejectedRecords());
+            statement.setString(9, snapshot.executionId());
+            statement.setString(10, snapshot.pipelineId());
 
             int updated = statement.executeUpdate();
             if (updated != 1) {
@@ -195,6 +207,9 @@ public final class SqlServerPipelineExecutionRepository
                     8, Timestamp.from(result.startedAt()));
             statement.setTimestamp(
                     9, Timestamp.from(result.finishedAt()));
+            statement.setInt(10, result.totalRecords());
+            statement.setInt(11, result.validRecords());
+            statement.setInt(12, result.rejectedRecords());
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next() || resultSet.getInt(1) != 1) {
@@ -316,6 +331,74 @@ public final class SqlServerPipelineExecutionRepository
         }
     }
 
+ 
+    @Override
+    public List<PersistedCashRecord> findCashRecords(String sourceFile) {
+        requireText(sourceFile, "Source file");
+        String sql = """
+                SELECT SourceRowNumber, AccountCode, AdjustmentId, Currency,
+                       CAST(Amount AS VARCHAR(50)) AS Amount,
+                       RawRecord, ProcessingStatus, RejectionReason
+                FROM dbo.T_MASTER_CASH
+                WHERE SourceFile = ?
+                ORDER BY SourceRowNumber
+                """;
+        List<PersistedCashRecord> records = new ArrayList<>();
+        try (Connection connection = SqlServerConnectionFactory.openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sourceFile);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    records.add(new PersistedCashRecord(
+                            resultSet.getLong("SourceRowNumber"),
+                            resultSet.getString("AccountCode"),
+                            resultSet.getString("AdjustmentId"),
+                            resultSet.getString("Currency"),
+                            resultSet.getString("Amount"),
+                            resultSet.getString("RawRecord"),
+                            resultSet.getString("ProcessingStatus"),
+                            resultSet.getString("RejectionReason")));
+                }
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not read persisted cash rows", exception);
+        }
+        return List.copyOf(records);
+    }
+
+    @Override
+    public List<RejectedCashRecord> findRejectedCashRecords(String sourceFile) {
+        requireText(sourceFile, "Source file");
+        String sql = """
+                SELECT SourceRowNumber, AccountCode, AdjustmentId, Currency,
+                       CONVERT(VARCHAR(50), Amount) AS Amount,
+                       RawRecord, RejectionReason
+                FROM dbo.T_MASTER_CASH
+                WHERE SourceFile = ? AND ProcessingStatus = 'REJECTED'
+                ORDER BY SourceRowNumber
+                """;
+        List<RejectedCashRecord> records = new ArrayList<>();
+        try (Connection connection = SqlServerConnectionFactory.openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sourceFile);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    records.add(new RejectedCashRecord(
+                            resultSet.getLong("SourceRowNumber"),
+                            resultSet.getString("AccountCode"),
+                            resultSet.getString("AdjustmentId"),
+                            resultSet.getString("Currency"),
+                            resultSet.getString("Amount"),
+                            resultSet.getString("RawRecord"),
+                            resultSet.getString("RejectionReason")));
+                }
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not read rejected cash rows", exception);
+        }
+        return List.copyOf(records);
+    }
+
     private static void bindSnapshot(
             PreparedStatement statement,
             PipelineExecutionSnapshot snapshot) throws SQLException {
@@ -327,6 +410,9 @@ public final class SqlServerPipelineExecutionRepository
         statement.setString(5, snapshot.errorMessage());
         statement.setTimestamp(6, Timestamp.from(snapshot.startedAt()));
         setFinishedAt(statement, 7, snapshot.finishedAt());
+        statement.setInt(8, snapshot.totalRecords());
+        statement.setInt(9, snapshot.validRecords());
+        statement.setInt(10, snapshot.rejectedRecords());
     }
 
     private static void setFinishedAt(
@@ -353,7 +439,10 @@ public final class SqlServerPipelineExecutionRepository
                 resultSet.getString("FailedStepId"),
                 resultSet.getString("ErrorMessage"),
                 resultSet.getTimestamp("StartedAt").toInstant(),
-                finishedAt == null ? null : finishedAt.toInstant());
+                finishedAt == null ? null : finishedAt.toInstant(),
+                resultSet.getInt("TotalRecords"),
+                resultSet.getInt("ValidRecords"),
+                resultSet.getInt("RejectedRecords"));
     }
 
     private static PipelineExecutionResult readResult(
@@ -368,7 +457,11 @@ public final class SqlServerPipelineExecutionRepository
                 resultSet.getString("FailedStepId"),
                 resultSet.getString("ErrorMessage"),
                 resultSet.getTimestamp("StartedAt").toInstant(),
-                finishedAt == null ? null : finishedAt.toInstant());
+                finishedAt == null ? null : finishedAt.toInstant(),
+                List.of(),
+                resultSet.getInt("TotalRecords"),
+                resultSet.getInt("ValidRecords"),
+                resultSet.getInt("RejectedRecords"));
     }
 
 
@@ -457,7 +550,8 @@ public final class SqlServerPipelineExecutionRepository
     public List<PersistedStepExecution> findStepExecutions(String executionId) {
         requireText(executionId, "Execution ID");
         String sql = """
-                SELECT StepId, Status, StartedAt, FinishedAt, FailureClassification
+                SELECT StepId, Status, StartedAt, FinishedAt, FailureClassification,
+                       ErrorMessage, SkipReason
                 FROM dbo.ETLStepExecution
                 WHERE ExecutionId = ?
                 ORDER BY COALESCE(StartedAt, FinishedAt), StepId
@@ -476,7 +570,9 @@ public final class SqlServerPipelineExecutionRepository
                             PersistedStepExecutionStatus.valueOf(resultSet.getString("Status")),
                             startedAt == null ? null : startedAt.toInstant(),
                             finishedAt == null ? null : finishedAt.toInstant(),
-                            classification == null ? null : FailureClassification.valueOf(classification)));
+                            classification == null ? null : FailureClassification.valueOf(classification),
+                            resultSet.getString("ErrorMessage"),
+                            resultSet.getString("SkipReason")));
                 }
             }
         } catch (SQLException exception) {

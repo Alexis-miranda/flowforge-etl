@@ -1,49 +1,125 @@
-import { useMemo, useState } from 'react';
-import {
-  Activity, ArrowUpRight, Bell, ChevronDown, CircleHelp, Clock3, Database,
-  FileClock, LayoutDashboard, Moon, Plus, Settings2, ShieldCheck, Sparkles,
-  Sun, Workflow
-} from 'lucide-react';
-import { Metric } from '../components/Metric';
+import { useEffect, useMemo, useState } from 'react';
+import { Database, Moon, Plus, ReceiptText, ShieldCheck, Sun, Workflow } from 'lucide-react';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
-import type { ExecutionFilter, Run } from '../features/executions/types';
+import type { ExecutionFilter, Run, RunStatus } from '../features/executions/types';
 import { ExecutionDetails } from '../features/executions/ExecutionDetails';
-import { NewExecutionModal, type NewExecutionInput } from '../features/executions/NewExecutionModal';
+import { NewExecutionModal, type NewExecutionInput, type SourceOption } from '../features/executions/NewExecutionModal';
 import { useApp } from '../app/AppProvider';
+import { useAuth } from '../auth/AuthProvider';
+import { UserManagement } from '../features/users/UserManagement';
+import { SourceManagement } from '../features/sources/SourceManagement';
+import { FrontReceipts } from '../features/front/FrontReceipts';
 
-const seedRuns: Run[] = [
-  { id:'EX-2048', pipeline:'Cash reconciliation', source:'cash_2026-11-22.csv', started:'10:42:18', duration:'02m 14s', status:'Succeeded', rows:'24,891' },
-  { id:'EX-2047', pipeline:'Cash reconciliation', source:'cash_2026-11-22_b.csv', started:'10:38:05', duration:'01m 52s', status:'Running', rows:'18,340' },
-  { id:'EX-2046', pipeline:'Cash reconciliation', source:'cash_2026-11-21.csv', started:'09:56:32', duration:'03m 08s', status:'Failed', rows:'—' },
-  { id:'EX-2045', pipeline:'Cash reconciliation', source:'cash_2026-11-21_a.csv', started:'09:24:11', duration:'02m 03s', status:'Succeeded', rows:'22,016' },
-  { id:'EX-2044', pipeline:'Cash reconciliation', source:'cash_2026-11-20.csv', started:'17:12:49', duration:'01m 44s', status:'Succeeded', rows:'19,602' },
-  { id:'EX-2043', pipeline:'Cash reconciliation', source:'cash_2026-11-20_b.csv', started:'16:02:20', duration:'02m 31s', status:'Succeeded', rows:'26,104' },
-];
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
+
+function formatApiDate(value?: string | number | null): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const numeric = typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value));
+  const date = numeric ? new Date(Number(value) * 1000) : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+}
+
+function toRunStatus(status: string, startedAt?: string | null): RunStatus {
+  const normalized = status.toUpperCase();
+  if (normalized === 'PARTIAL_SUCCESS') return 'PartialSuccess';
+  if (['SUCCEEDED', 'SUCCESS', 'COMPLETED'].includes(normalized)) return 'Succeeded';
+  if (normalized === 'FAILED') return 'Failed';
+  if (normalized === 'QUEUED' || normalized === 'PENDING') return 'Queued';
+  if (normalized === 'DISPATCHED') return 'Dispatched';
+  return startedAt ? 'Running' : 'Dispatched';
+}
 
 export default function Dashboard() {
   const { t, language, setLanguage, theme, setTheme } = useApp();
-  const [runs, setRuns] = useState(seedRuns);
+  const { authorization, username, roles, logout } = useAuth();
+  const isAdmin = roles.includes('ADMIN');
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [sources, setSources] = useState<SourceOption[]>([]);
+  const [apiState, setApiState] = useState<'loading' | 'connected' | 'error'>('loading');
   const [filter, setFilter] = useState<ExecutionFilter>('All runs');
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(false);
-  const [selected, setSelected] = useState<Run | null>(seedRuns[0]);
+  const [selected, setSelected] = useState<Run | null>(null);
   const [notice, setNotice] = useState('');
+  const [activeSection, setActiveSection] = useState<'executions' | 'users' | 'sources' | 'front'>('executions');
 
-  const filtered = useMemo(() => runs.filter(r =>
-    (filter === 'All runs' || r.status === filter) &&
-    [r.id, r.source, r.pipeline].join(' ').toLowerCase().includes(query.toLowerCase())
+  const filtered = useMemo(() => runs.filter(run =>
+    (filter === 'All runs' || run.status === filter) &&
+    [run.id, run.pipeline, run.status].join(' ').toLowerCase().includes(query.toLowerCase())
   ), [runs, filter, query]);
 
-  const launch = ({ source }: NewExecutionInput) => {
-    const run: Run = {
-      id: 'EX-' + (2050 + runs.length), pipeline: 'Cash reconciliation',
-      source: source.split('/').pop() || source, started: t('justNow'),
-      duration: '—', status: 'Running', rows: '—'
-    };
-    setRuns([run, ...runs]);
-    setSelected(run);
+  const fileTotals = useMemo(() => ({
+    processed: runs.filter(run => ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status)).length,
+    succeeded: runs.filter(run => run.status === 'Succeeded').length,
+    partial: runs.filter(run => run.status === 'PartialSuccess').length,
+    failed: runs.filter(run => run.status === 'Failed').length
+  }), [runs]);
+
+  const refreshExecutions = async () => {
+    if (!authorization) return;
+    try {
+      const response = await fetch(`${API_BASE}/api/executions?limit=50`, {
+        headers: { Authorization: authorization }, cache: 'no-store'
+      });
+      if (!response.ok) throw new Error(`API responded ${response.status}`);
+      const payload = await response.json() as Array<{
+        executionId: string; pipelineId: string; status: string;
+        requestedAt?: string | number | null; startedAt?: string | null;
+        finishedAt?: string | null; errorMessage?: string | null;
+        sourceFile?: string | null; failedStepId?: string | null;
+        totalRecords?: number; validRecords?: number; rejectedRecords?: number;
+      }>;
+      const actualRuns: Run[] = payload.map(item => ({
+        id: item.executionId,
+        pipeline: item.pipelineId,
+        requestedAt: formatApiDate(item.requestedAt),
+        startedAt: item.startedAt ? formatApiDate(item.startedAt) : null,
+        finishedAt: item.finishedAt ? formatApiDate(item.finishedAt) : null,
+        status: toRunStatus(item.status, item.startedAt),
+        errorMessage: item.errorMessage,
+        sourceFile: item.sourceFile,
+        failedStepId: item.failedStepId,
+        totalRecords: item.totalRecords,
+        validRecords: item.validRecords,
+        rejectedRecords: item.rejectedRecords
+      }));
+      setRuns(actualRuns);
+      setSelected(current => current ? actualRuns.find(run => run.id === current.id) ?? null : null);
+      setApiState('connected');
+    } catch {
+      setApiState('error');
+    }
+  };
+
+  useEffect(() => {
+    if (!authorization) return;
+    void refreshExecutions();
+    void fetch(`${API_BASE}/api/sources`, {
+      headers: { Authorization: authorization }, cache: 'no-store'
+    }).then(async response => {
+      if (!response.ok) throw new Error(`API responded ${response.status}`);
+      const payload = await response.json() as SourceOption[];
+      setSources(payload.filter(source => source.enabled));
+    }).catch(() => setSources([]));
+    const timer = window.setInterval(() => void refreshExecutions(), 5000);
+    return () => window.clearInterval(timer);
+  }, [authorization]);
+
+  const launch = async ({ file, sourceCode }: NewExecutionInput) => {
+    const response = await fetch(`${API_BASE}/api/uploads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name), 'X-Source-Code': sourceCode, Authorization: authorization ?? '' }, 
+      body: file
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || (language === 'es' ? 'No se pudo subir el CSV.' : language === 'fr' ? 'Impossible de téléverser le fichier CSV.' : 'Could not upload the CSV file.'));
     setModal(false);
-    setNotice(t('demoCreated'));
+    setNotice(language === 'es'
+      ? `CSV recibido. Ejecución ${payload.executionId} encolada.`
+      : language === 'fr'
+        ? `CSV reçu. Exécution ${payload.executionId} mise en file.`
+        : `CSV received. Execution ${payload.executionId} queued.`);
+    await refreshExecutions();
   };
 
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -51,68 +127,65 @@ export default function Dashboard() {
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flowforge</span><small>ETL</small></div>
-      <div className="workspace"><div className="workspace-icon">F</div><div><strong>Data Operations</strong><span>{t('workspace')}</span></div><ChevronDown size={14}/></div>
-      <div className="nav-label">{t('workspaceNav')}</div>
-      <nav>
-        <a className="active"><LayoutDashboard size={17}/>{t('overview')}</a>
-        <a><Activity size={17}/>{t('pipelineRuns')}<span className="nav-count">{runs.length}</span></a>
-        <a><Workflow size={17}/>{t('pipelines')}</a>
-        <a><Database size={17}/>{t('dataSources')}</a>
+      <nav className="admin-nav" aria-label="Navegación principal">
+        <button className={activeSection === 'executions' ? 'active' : ''} onClick={() => setActiveSection('executions')}><Workflow size={15}/>Ejecuciones</button>
+        {isAdmin && <button className={activeSection === 'sources' ? 'active' : ''} onClick={() => setActiveSection('sources')}><Database size={15}/>{language === 'es' ? 'Fuentes' : language === 'fr' ? 'Sources' : 'Sources'}</button>}
+        <button className={activeSection === 'front' ? 'active' : ''} onClick={() => setActiveSection('front')}><ReceiptText size={15}/>{language === 'es' ? 'Recepciones FRONT' : language === 'fr' ? 'Réceptions FRONT' : 'FRONT receipts'}</button>
+        {isAdmin && <button className={activeSection === 'users' ? 'active' : ''} onClick={() => setActiveSection('users')}><ShieldCheck size={15}/>Usuarios</button>}
       </nav>
-      <div className="nav-label second">{t('manage')}</div>
-      <nav><a><FileClock size={17}/>{t('schedules')}</a><a><Settings2 size={17}/>{t('settings')}</a></nav>
       <div className="sidebar-bottom">
-        <div className="connection"><span className="online-dot"/><div><b>{t('localDemo')}</b><small>{t('apiNotConnected')}</small></div><ShieldCheck size={15}/></div>
-        <div className="profile"><div className="avatar">AM</div><div><b>Alex Miranda</b><small>{t('backendDeveloper')}</small></div><ChevronDown size={15}/></div>
+        <div className="connection"><span className="online-dot"/><div><b>FlowForge API</b><small>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando…' : language === 'fr' ? 'Connexion…' : 'Connecting…') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</small></div></div>
       </div>
     </aside>
     <main className="main">
       <header className="topbar">
-        <div className="crumb">{t('workspace')} <span>/</span> <b>{t('overview')}</b></div>
+        <div className="crumb">FlowForge ETL <span>/</span> <b>{activeSection === 'users' ? 'Usuarios' : activeSection === 'sources' ? (language === 'es' ? 'Fuentes' : language === 'fr' ? 'Sources' : 'Sources') : activeSection === 'front' ? (language === 'es' ? 'Recepciones FRONT' : language === 'fr' ? 'Réceptions FRONT' : 'FRONT receipts') : language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Executions'}</b></div>
         <div className="top-actions">
           <label className="language-control"><span className="sr-only">{t('language')}</span>
-            <select value={language} onChange={e => setLanguage(e.target.value as 'en' | 'es' | 'fr')} aria-label={t('language')}>
+            <select value={language} onChange={event => setLanguage(event.target.value as 'en' | 'es' | 'fr')} aria-label={t('language')}>
               <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
             </select>
           </label>
-          <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeDark') : t('themeLight')} title={theme === 'dark' ? t('themeDark') : t('themeLight')}>
+          <span className="auth-user">{username}</span>
+          <button className="text-btn" onClick={logout}>Salir</button>
+          <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeDark') : t('themeLight')}>
             {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
           </button>
-          <button className="icon-btn" aria-label="Help"><CircleHelp size={17}/></button>
-          <button className="icon-btn notification" aria-label="Notifications"><Bell size={17}/><i/></button>
-          <div className="avatar small">AM</div>
         </div>
       </header>
       <div className="page">
+        {activeSection === 'users' && isAdmin
+          ? <UserManagement authorization={authorization ?? ''} currentUsername={username ?? ''} language={language}/>
+          : activeSection === 'sources' && isAdmin
+            ? <SourceManagement authorization={authorization ?? ''} language={language} onChanged={() => {
+                void fetch(`${API_BASE}/api/sources`, { headers: { Authorization: authorization ?? '' }, cache: 'no-store' })
+                  .then(async response => response.ok ? await response.json() as SourceOption[] : [])
+                  .then(payload => setSources(payload.filter(source => source.enabled)))
+                  .catch(() => setSources([]));
+              }}/>
+          : activeSection === 'front'
+            ? <FrontReceipts authorization={authorization ?? ''} language={language} canReceive={isAdmin}/>
+          : <>
         <div className="welcome">
-          <div><div className="eyebrow"><Sparkles size={13}/> {t('operationsOverview')}</div><h1>{t('greeting')}, Alex<span>.</span></h1><p>{t('dashboardIntro')}</p></div>
-          <button className="primary" onClick={()=>{setModal(true);setNotice('')}}><Plus size={16}/> {t('newPipelineRun')}</button>
+          <div><div className="eyebrow">FLOWFORGE ETL</div><h1>{language === 'es' ? 'Ejecuciones' : language === 'fr' ? 'Exécutions' : 'Pipeline executions'}</h1><p>{language === 'es' ? 'Historial y estado real de las solicitudes procesadas por el backend.' : language === 'fr' ? 'Historique et état réel des demandes traitées par le backend.' : 'Real execution history and request state from the backend.'}</p></div>
+          {isAdmin && <button className="primary" onClick={() => { setModal(true); setNotice(''); }}><Plus size={16}/>{t('newPipelineRun')}</button>}
         </div>
-        <div className="metric-grid">
-          <Metric label={t('totalExecutions')} value="1,284" change="+12.8%" up icon={<Activity size={17}/>} caption={t('previous7Days')}/>
-          <Metric label={t('successRate')} value="98.4%" change="+2.4%" up icon={<ShieldCheck size={17}/>} caption={t('previous7Days')}/>
-          <Metric label={t('avgDuration')} value="2m 18s" change="-8.2%" up icon={<Clock3 size={17}/>} caption={t('previous7Days')}/>
-          <Metric label={t('recordsProcessed')} value="2.48M" change="+18.6%" up icon={<Database size={17}/>} caption={t('previous7Days')}/>
-        </div>
-        <div className="content-grid">
-          <section className="panel chart-panel">
-            <div className="panel-head"><div><h2>{t('executionActivity')}</h2><p>{t('runsLast7Days')}</p></div><button className="select">{t('last7Days')} <ChevronDown size={14}/></button></div>
-            <div className="chart"><div className="chart-y"><span>40</span><span>30</span><span>20</span><span>10</span><span>0</span></div><div className="chart-body"><div className="grid-lines"><i/><i/><i/><i/><i/></div><div className="bars">{[28,36,22,44,32,48,39].map((h,i)=><div className="bar-pair" key={i}><div className="bar success-bar" style={{height:(h*1.5)+'%'}}/><div className="bar fail-bar" style={{height:(i===2?10:4)+'%'}}/></div>)}</div><div className="days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div></div>
-            <div className="chart-legend"><span><i className="legend-success"/>{t('successful')}</span><span><i className="legend-fail"/>{t('failed')}</span></div>
-          </section>
-          <section className="panel pipeline-panel">
-            <div className="panel-head"><div><h2>{t('pipelineHealth')}</h2><p>{t('currentPipelineStatus')}</p></div><button className="icon-btn" aria-label="Open pipeline health"><ArrowUpRight size={16}/></button></div>
-            <div className="health-card"><div className="health-ring"><strong>98.4<small>%</small></strong></div><div><b>{t('allSystemsOperational')}</b><span>{t('activePipelines')}</span></div></div>
-            <div className="pipeline-row"><span className="pipeline-icon"><Workflow size={16}/></span><div><b>{t('cashReconciliation')}</b><small>{t('dailyLast12')}</small></div><span className="health-pill">{t('healthy')}</span></div>
-            <div className="pipeline-row"><span className="pipeline-icon blue"><Database size={16}/></span><div><b>{t('referenceSync')}</b><small>{t('hourlyLast38')}</small></div><span className="health-pill">{t('healthy')}</span></div>
-            <div className="pipeline-row"><span className="pipeline-icon violet"><Activity size={16}/></span><div><b>{t('archiveProcessor')}</b><small>{t('weeklyLast2')}</small></div><span className="health-pill">{t('healthy')}</span></div>
-          </section>
+        <section className="execution-overview" aria-label={language === 'es' ? 'Resumen de archivos' : language === 'fr' ? 'Résumé des fichiers' : 'File outcome summary'}>
+          <div className="execution-overview-card"><small>{language === 'es' ? 'Archivos procesados' : language === 'fr' ? 'Fichiers traités' : 'Files processed'}</small><b>{fileTotals.processed}</b></div>
+          <div className="execution-overview-card success"><small>{language === 'es' ? 'Completados correctamente' : language === 'fr' ? 'Terminés avec succès' : 'Succeeded'}</small><b>{fileTotals.succeeded}</b></div>
+          <div className="execution-overview-card partial"><small>{language === 'es' ? 'Con rechazos parciales' : language === 'fr' ? 'Avec rejets partiels' : 'Partial success'}</small><b>{fileTotals.partial}</b></div>
+          <div className="execution-overview-card failed"><small>{language === 'es' ? 'Fallidos' : language === 'fr' ? 'En échec' : 'Failed'}</small><b>{fileTotals.failed}</b></div>
+          <p className="execution-overview-note">{language === 'es' ? 'Conteo de las últimas 50 ejecuciones cargadas. Los archivos en cola o en curso no se cuentan todavía.' : language === 'fr' ? 'Comptage des 50 dernières exécutions chargées. Les fichiers en attente ou en cours ne sont pas encore comptés.' : 'Counts from the latest 50 loaded executions. Queued or running files are not counted yet.'}</p>
+        </section>
+        <div className="panel" style={{ padding: '14px 18px', marginBottom: 14 }}>
+          <div className="panel-head"><div><h2>{language === 'es' ? 'Conexión con la API' : language === 'fr' ? 'Connexion à l’API' : 'API connection'}</h2><p>{apiState === 'connected' ? (language === 'es' ? 'Datos obtenidos de /api/executions.' : language === 'fr' ? 'Données récupérées depuis /api/executions.' : 'Data loaded from /api/executions.') : apiState === 'loading' ? (language === 'es' ? 'Conectando con FlowForge API…' : language === 'fr' ? 'Connexion à FlowForge API…' : 'Connecting to FlowForge API…') : (language === 'es' ? 'No se pudo conectar. Comprueba que la API Java esté arrancada.' : language === 'fr' ? 'Connexion impossible. Vérifiez que l’API Java est démarrée.' : 'Could not connect. Check that the Java API is running.')}</p></div><span className={`health-pill api-${apiState}`}>{apiState === 'connected' ? (language === 'es' ? 'Conectada' : language === 'fr' ? 'Connectée' : 'Connected') : apiState === 'loading' ? (language === 'es' ? 'Conectando' : language === 'fr' ? 'Connexion' : 'Connecting') : (language === 'es' ? 'Sin conexión' : language === 'fr' ? 'Déconnectée' : 'Disconnected')}</span></div>
         </div>
         <ExecutionsTable runs={filtered} filter={filter} query={query} selectedRunId={selected?.id ?? null} onFilterChange={setFilter} onQueryChange={setQuery} onSelectRun={setSelected}/>
-        <footer>FlowForge ETL <span>•</span> {t('dashboardPrototype')} <span>•</span> {t('illustrativeData')}</footer>
+        <footer>FlowForge ETL <span>•</span>{language === 'es' ? 'Actualización automática cada 5 segundos' : language === 'fr' ? 'Actualisation automatique toutes les 5 secondes' : 'Auto-refresh every 5 seconds'}</footer>
+      </>}
       </div>
     </main>
     {selected && <ExecutionDetails run={selected} onClose={() => setSelected(null)}/>}
-    <NewExecutionModal open={modal} notice={notice} onClose={() => setModal(false)} onCreate={launch}/>
+    <NewExecutionModal open={modal} notice={notice} sources={sources} onClose={() => setModal(false)} onCreate={launch}/>
   </div>;
 }

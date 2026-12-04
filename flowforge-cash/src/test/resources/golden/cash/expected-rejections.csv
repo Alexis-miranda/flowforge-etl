@@ -1,0 +1,8 @@
+row,accountCode,adjustmentId,rejectionReason
+4,ACC004,ADJ004,Unsupported currency: XYZ
+5,,ADJ005,Missing accountCode
+6,ACC006,,Missing adjustmentId
+7,ACC007,ADJ007,Missing currency
+8,ACC008,ADJ008,Missing amount
+9,ACC009,ADJ009,Amount must be zero or positive: -5.00
+10,ACC011,ADJ011,Invalid amount: abc

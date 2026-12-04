@@ -1,8 +1,8 @@
 # FlowForge ETL
 
-**FlowForge ETL** is a modular ETL application built with Java 21. Its first end-to-end business workflow is **Cash ETL**: ingest a CSV file, validate and classify rows, persist accepted and rejected records, generate a FRONT output file, and track execution state.
+**FlowForge ETL** is a modular ETL application built with Java 21. Its first end-to-end business workflow is **Cash ETL**: ingest a CSV file, validate and classify rows, persist accepted/rejected records, generate a FRONT output file, and track execution state.
 
-> **Project status:** first functional Cash MVP / vertical slice. This is an active development project, not a production-certified platform. The latest security and PostgreSQL integration work is under review in [Pull Request #47](https://github.com/Alexis-miranda/flowforge-etl/pull/47) and has not yet been merged into `main`.
+This repository currently represents a **first functional Cash MVP / vertical slice**. It is an active development project, not a production-certified platform.
 
 <p align="center">
   <img src="docs/images/flowforge-etl.svg" alt="FlowForge ETL" width="440" />
@@ -17,29 +17,33 @@
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript" alt="TypeScript" />
 </p>
 
-## What the MVP includes
+## What works today
 
 - Modular Java 21 / Maven backend with a reusable pipeline engine.
-- Cash CSV extraction and validation, separating accepted and rejected records with rejection reasons.
-- Cash persistence, load-control / duplicate-load protection, and execution / step history.
+- Cash CSV extraction and validation, including accepted and rejected records.
+- Cash persistence, load-control/duplicate-load protection, and execution/step history.
 - FRONT CSV generation and local-filesystem output delivery with delivery metadata and recovery support.
 - Asynchronous execution requests through a PostgreSQL outbox and RabbitMQ.
-- Cash worker with execution leases, bounded retry handling, and dead-letter queue routing.
+- A long-running Cash worker with execution leases, bounded retry handling, and dead-letter queue routing.
 - Spring Boot REST API with Spring Security HTTP Basic authentication.
-- PostgreSQL-backed users, BCrypt password hashes, and `ADMIN` / `VIEWER` roles.
-- React + TypeScript dashboard with login/logout, execution views, CSV upload, and an ADMIN-only user-management screen.
+- ADMIN and VIEWER roles, PostgreSQL-backed users, BCrypt password hashes, and an ADMIN user-management API.
+- React + TypeScript dashboard with login/logout, execution views, CSV upload, ADMIN-only user/source management, and a FRONT receipt workspace for acknowledgement history.
 
-## Cash workflow
+## Simulated FRONT receiver\n\nThe API includes a local simulated receiver for published Cash output artifacts. `POST /api/front/receipts` accepts a JSON body such as `{"sourceFile":"cash_input.csv"}` and returns a persisted acknowledgement; repeated submissions for the same source file and payload hash return the existing acknowledgement. `GET /api/front/receipts?limit=25` lists recent receipts. Both ADMIN and VIEWER can read receipts; only ADMIN can submit an artifact to the receiver. The dashboard exposes this history under **FRONT receipts / Recepciones FRONT**, including status, record counts, acknowledgement ID and payload SHA-256. Operators can expand a receipt to inspect its metadata, download the exact published CSV artifact, and filter the history by file/Back Office/ACK text, receiver status, or received-date range. This is a simulator only: it does not deliver to an external Back Office or use SFTP.\n\n## First Cash workflow
 
-1. **Extract** — read CSV fields such as `accountCode`, `adjustmentId`, `currency`, and `amount`.
-2. **Validate** — classify accepted and rejected rows and retain rejection reasons.
+The current Cash pipeline covers these stages:
+
+1. **Extract** — read the configured CSV fields: `accountCode`, `adjustmentId`, `currency`, and `amount`.
+2. **Validate** — classify accepted and rejected rows and retain rejection reasons. Amounts must be numeric and non-negative.
 3. **Prepare** — build the configured FRONT CSV output.
-4. **Persist** — save staging, rejected rows, master/audit records, load-control state, and output-delivery metadata.
-5. **Publish** — write the output artifact to the local filesystem and record delivery metadata.
+4. **Persist** — save staging, rejected rows, master/audit records, load-control state, and pending output-delivery metadata.
+5. **Publish** — write the output artifact to the local filesystem and record delivery metadata, including its hash and path.
+
+The pipeline has been exercised locally with mixed-validity, all-validity-boundary, empty/header-only, and malformed-header CSV scenarios. See [test evidence and coverage](docs/testing.md) for the distinction between local manual scenarios, automated tests, and CI evidence.
 
 ## Architecture and technology
 
-| Area | Implementation |
+| Area | Current implementation |
 | --- | --- |
 | Runtime | Java 21 |
 | Build | Maven multi-module |
@@ -49,7 +53,7 @@
 | Alternative Cash database adapter | SQL Server |
 | Messaging | RabbitMQ |
 | CSV | Apache Commons CSV |
-| SFTP | Reusable connector; Cash output is not yet wired to SFTP |
+| SFTP connector | Reusable connector exists; Cash output is not wired to SFTP |
 
 Maven modules:
 
@@ -57,32 +61,37 @@ Maven modules:
 | --- | --- |
 | `flowforge-core` | Pipeline model, execution engine, step execution and repository contracts. |
 | `flowforge-connectors` | CSV, database and SFTP adapters. |
-| `flowforge-cash` | Cash pipeline, persistence, CLI, worker and output recovery. |
-| `flowforge-messaging` | Request contracts, RabbitMQ publisher/consumer, retry and outbox abstractions. |
-| `flowforge-api` | Authenticated REST API, upload, request submission and query endpoints. |
+| `flowforge-cash` | Cash-specific pipeline, persistence, CLI, worker and output recovery. |
+| `flowforge-messaging` | Request contracts, serialization, RabbitMQ consumer/publisher, retry and outbox abstractions. |
+| `flowforge-api` | Authenticated REST API, request submission, upload and query endpoints. |
 | `frontend` | React dashboard and user administration interface. |
+
+See [architecture](docs/architecture.md) and [PostgreSQL setup](docs/postgresql/README.md).
 
 ## Security model
 
 - API authentication uses HTTP Basic; passwords are stored as BCrypt hashes.
+- Users have one of two roles: `ADMIN` or `VIEWER`.
 - `ADMIN` can read executions, upload CSVs, submit executions and administer users.
-- `VIEWER` has read-only access to execution and Cash result information.
+- `VIEWER` can read execution history, statuses, steps, Cash records and rejected records.
 - The first ADMIN is bootstrapped from `FLOWFORGE_ADMIN_USERNAME` and `FLOWFORGE_ADMIN_PASSWORD` when no ADMIN exists. There is no default password; the configured password must be at least 12 characters.
-- The API binds to `127.0.0.1:8080` by default. The dashboard keeps its authorization header in memory and requires login again after refresh.
+- The API binds to `127.0.0.1:8080` by default. The dashboard keeps its Basic authorization header in memory and requires a new login after refresh.
 
-**Security boundary:** this is a local-development security baseline, not a production identity solution. Keep the API on loopback. Do not expose HTTP Basic over an untrusted network. Public deployment requires HTTPS, a reviewed authentication/session strategy, rate limiting, deployment-grade secrets, and operational controls.
+**Security boundary:** this is a local-development security baseline, not a production identity solution. Keep the API on loopback. Do not expose HTTP Basic over an untrusted network. Public deployment requires HTTPS, a reviewed authentication/session strategy, rate limiting, deployment-grade secrets, and operational controls. The API/worker upload path is filesystem-based and must be shared between processes.
 
 ## Quick start
 
 Requirements: JDK 21, Maven, PostgreSQL 17, RabbitMQ, Node.js 20+ and npm.
 
-Build and test the backend:
+Apply PostgreSQL schema to a dedicated development database by following [PostgreSQL setup](docs/postgresql/README.md). Configure the environment variables described in [local development setup](docs/development/local-setup.md).
+
+Build and test backend:
 
 ```bash
 mvn --batch-mode clean verify
 ```
 
-Package and run the API after configuring the required environment variables:
+Run the API (after loading environment variables):
 
 ```bash
 mvn -pl flowforge-api -am -DskipTests package
@@ -104,21 +113,38 @@ npm install
 npm run dev
 ```
 
-The Vite development URL is normally `http://localhost:5173`.
+Open the Vite URL (normally `http://localhost:5173`) and sign in with an enabled account.
+
+## API overview
+
+- `GET /api/auth/me` — current authenticated identity and roles.
+- `GET /api/executions` and `GET /api/executions/{id}` — execution history and status.
+- `GET /api/executions/{id}/steps` — step history.
+- `GET /api/executions/{id}/cash-records` and `/rejected-records` — Cash result details.
+- `POST /api/uploads` — authenticated ADMIN CSV upload and enqueue.
+- `POST /api/executions` — authenticated ADMIN execution request.
+- `/api/users` — ADMIN-only user administration.
+
+See the complete [REST API reference](docs/api-reference.md).
 
 ## Current limitations
 
 - Cash output delivery targets the local filesystem; SFTP publication is not integrated into the Cash pipeline.
-- API upload writes to the API host filesystem and passes a path to the worker. Separate hosts need shared storage or an object-storage/file-transfer design.
+- API upload writes to the API host filesystem and passes a path to the worker. Separate hosts need a shared mounted volume or a proper object-storage/file-transfer design.
 - The outbox dispatcher is a single-process polling loop; multi-instance atomic claiming is not implemented.
 - Dead-letter inspection/replay and terminal consumer outcome tracking need operational tooling.
+- Dashboard and API are a local-development integration, not a deployed production service.
 - Production observability, health/readiness, metrics, alerting, backup/restore, retention and deployment automation remain incomplete.
+
+See the [roadmap and release boundaries](docs/roadmap.md).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Architecture diagram source](docs/diagrams/flowforge-runtime.mmd)
 - [Local development setup](docs/development/local-setup.md)
 - [REST API reference](docs/api-reference.md)
+- [PostgreSQL schema and setup](docs/postgresql/README.md)
+- [Legacy SQL Server Cash schema setup](docs/cash/sql/README.md)
+- [Testing strategy and evidence](docs/testing.md)
 - [Roadmap and release boundaries](docs/roadmap.md)
-
-For the latest implementation details and security work, see [Pull Request #47](https://github.com/Alexis-miranda/flowforge-etl/pull/47).

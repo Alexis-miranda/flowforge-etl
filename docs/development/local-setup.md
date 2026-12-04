@@ -1,48 +1,112 @@
 # Local development setup
 
+This guide describes the current local Cash MVP stack. Use a dedicated development database and synthetic/test CSV data.
+
 ## Prerequisites
 
 - JDK 21
 - Apache Maven
-- Node.js 20 or newer and npm (for the dashboard)
-- SQL Server and RabbitMQ for the full asynchronous workflow
+- PostgreSQL 17 (default development provider)
+- RabbitMQ (Docker is suitable for local development)
+- Node.js 20+ and npm (dashboard)
 
-## Environment variables
+SQL Server remains available for the alternative Cash database adapter and its integration-test profile; it is not the default local setup described here.
 
-Configure database settings in the process environment:
+## Environment
 
-- `FLOWFORGE_DB_JDBC_URL`
+The application does not load `.env` automatically. Export variables or source an untracked local file in your shell. Never commit `.env`, credentials or production data.
+
+Required database variables:
+
+- `FLOWFORGE_DB_PROVIDER=postgresql`
+- `FLOWFORGE_DB_JDBC_URL=jdbc:postgresql://localhost:5432/flowforge`
 - `FLOWFORGE_DB_USER`
 - `FLOWFORGE_DB_PASSWORD`
 
-The repository's `.env.example` lists expected variable names and a local-development JDBC URL. Java does not load `.env` files automatically; export the variables or use an environment-loading mechanism before starting an application. Never commit a real `.env` file or credentials.
-
-For the asynchronous worker and API, also configure:
+Required messaging variable:
 
 - `FLOWFORGE_RABBITMQ_URI`
 
-The API and worker must use the same RabbitMQ queue configuration. The default queue is `flowforge.pipeline.requests`.
+Optional common variables:
 
-## SQL Server
+| Variable | Default |
+| --- | --- |
+| `FLOWFORGE_RABBITMQ_QUEUE` | `flowforge.pipeline.requests` |
+| `FLOWFORGE_API_HOST` | `127.0.0.1` |
+| `FLOWFORGE_API_PORT` | `8080` |
+| `FLOWFORGE_UPLOAD_DIR` | `data/uploads` |
+| `FLOWFORGE_OUTPUT_DIR` | `data/output` |
+| `FLOWFORGE_BACK_OFFICE_CODE` | `BNYM` |
 
-The Cash workflow expects a database named `FlowForgeETL_Dev`. Create the database, then follow the ordered schema instructions in [the Cash SQL setup guide](../cash/sql/README.md).
+For the first API startup only, if no ADMIN exists in the database, set:
 
-Use a dedicated development/test database for integration tests. Review existing table definitions before applying schema changes to a database containing business data.
+- `FLOWFORGE_ADMIN_USERNAME`
+- `FLOWFORGE_ADMIN_PASSWORD` (at least 12 characters)
 
-## Build and tests
+The API creates the `flowforge_app_user` table on startup. It creates the initial ADMIN only when no ADMIN exists. There is no built-in/default password. Existing ADMIN credentials are not overwritten by changing the bootstrap environment variables.
 
-Run backend verification from the repository root:
+## PostgreSQL setup
+
+Create the database:
+
+```sql
+CREATE DATABASE flowforge;
+```
+
+Apply the Flyway migrations (the API also applies them on startup):
+
+```bash
+mvn -N flyway:migrate
+```
+
+See [PostgreSQL setup](../postgresql/README.md) for details, including how an existing database created with the old hand-applied scripts is upgraded. The migrations do not move data from SQL Server.
+
+## Build and automated tests
+
+From the repository root:
 
 ```bash
 mvn --batch-mode clean verify
 ```
 
-The GitHub Actions workflow provisions disposable SQL Server and RabbitMQ services, initializes the database schema, runs Maven verification, and builds the dashboard.
+For a focused API verification:
 
-- Unit and filesystem-based integration tests do not require external services.
-- SQL Server integration tests run when the database environment variables are configured.
-- RabbitMQ/SQL Server asynchronous integration tests also require `FLOWFORGE_TEST_RABBITMQ_URI`; they are skipped when it is absent.
-- SFTP integration tests require a separately configured test SFTP server; otherwise, they are skipped.
+```bash
+mvn -pl flowforge-api -am clean verify
+```
+
+The GitHub Actions Maven workflow contains separate verification jobs for SQL Server + RabbitMQ, PostgreSQL persistence, and the frontend production build. Always inspect the run for the exact commit/PR being evaluated; a previous green run is not evidence that a later commit passed.
+
+The tests include unit and integration coverage for pipeline execution, persistence adapters, messaging, API security and frontend compilation. Some infrastructure-dependent test paths require their corresponding database, RabbitMQ or SFTP test service. See [testing evidence](../testing.md).
+
+## Run the API
+
+Load your local environment and package the API:
+
+```bash
+set -a
+source .env
+set +a
+mvn -pl flowforge-api -am -DskipTests package
+java -jar flowforge-api/target/flowforge-api-0.1.0-SNAPSHOT.jar
+```
+
+The API requires PostgreSQL and RabbitMQ to be reachable. Default bind address is `127.0.0.1:8080`.
+
+## Run the Cash worker
+
+In a separate terminal, load the same database and RabbitMQ environment:
+
+```bash
+cd /path/to/flowforge-etl
+set -a
+source .env
+set +a
+mvn -pl flowforge-cash org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+  -Dexec.mainClass=com.flowforge.etl.cash.worker.CashPipelineWorker
+```
+
+The API and worker must use the same RabbitMQ queue and have access to the same input/output filesystem paths. The default queue is `flowforge.pipeline.requests`.
 
 ## Run the dashboard
 
@@ -52,12 +116,9 @@ npm install
 npm run dev
 ```
 
-On Windows PowerShell, if script execution policy blocks `npm.ps1`, use:
+Open the Vite URL (normally `http://localhost:5173`). The dashboard API base defaults to `http://127.0.0.1:8080`; override it with `VITE_API_BASE_URL` before starting Vite if required.
 
-```powershell
-npm.cmd install
-npm.cmd run dev -- --host 127.0.0.1
-```
+Sign in with an enabled ADMIN or VIEWER account. Authentication is held in browser memory; refreshing the page requires signing in again. ADMIN sees the user-management section and can create ADMIN/VIEWER users. VIEWER is read-only.
 
 Build the frontend:
 
@@ -65,9 +126,17 @@ Build the frontend:
 npm run build
 ```
 
-## Run the Cash CLI
+## Local CSV upload and filesystem boundary
 
-Entry point: `com.flowforge.etl.cash.cli.CashPipelineCli`.
+The dashboard uploads raw CSV bytes to the API. The API stores the file under `FLOWFORGE_UPLOAD_DIR`, then enqueues the absolute path for the worker. The worker must be able to read that exact path and write to `FLOWFORGE_OUTPUT_DIR`.
+
+For the single-machine development setup, API and worker can use the same local paths. For separate hosts, mount a shared filesystem or implement an explicit object-storage/file-transfer mechanism. Do not assume a path on the API host exists on the worker host.
+
+The API upload endpoint is ADMIN-protected and limited to 25 MiB. Uploaded files and output artifacts are retained; clean them up only under an explicit local data-retention procedure. Do not expose the local development API to an untrusted network.
+
+## Cash CLI and recovery
+
+CLI entry point: `com.flowforge.etl.cash.cli.CashPipelineCli`.
 
 Arguments:
 
@@ -82,36 +151,22 @@ java com.flowforge.etl.cash.cli.CashPipelineCli \
   cash-input.csv BNYM ./output accountCode,currency,amount cash-delivery-2026-11-21.csv
 ```
 
-Configure SQL Server before running. Use a unique `sourceFile` identifier for each distinct input batch; reusing an identifier already registered by load control is treated as a duplicate load.
+Use a unique `sourceFile` identifier for each distinct input batch; reusing an identifier already registered by load control is treated as a duplicate load.
 
-Recovery entry point: `com.flowforge.etl.cash.cli.CashOutputRecoveryCli`. It retries pending local output deliveries recorded in SQL Server.
+Recovery entry point: `com.flowforge.etl.cash.cli.CashOutputRecoveryCli`. It retries pending local output deliveries using persisted delivery state.
 
-## Run the worker and API
-
-Worker entry point: `com.flowforge.etl.cash.worker.CashPipelineWorker`.
-
-API entry point: `com.flowforge.etl.api.FlowForgeApiApplication`.
-
-Both require the SQL Server environment variables and `FLOWFORGE_RABBITMQ_URI`. The API uses a scheduled outbox dispatcher to publish requests to RabbitMQ; the worker consumes those requests and runs the Cash pipeline.
-
-Each request carries an input-file path, not the file itself. The path must be readable by the worker host, and the worker must have access to the output directory. For separate hosts, use a shared filesystem or an explicit file-transfer mechanism. A producer's local path is not automatically available to a remote worker.
-
-See [the API reference](../api-reference.md) for endpoints and request format.
-
-## Worker configuration
+## Worker tuning
 
 | Variable | Default |
 | --- | --- |
-| `FLOWFORGE_RABBITMQ_QUEUE` | `flowforge.pipeline.requests` |
 | `FLOWFORGE_WORKER_ID` | Generated unique process identifier |
 | `FLOWFORGE_WORKER_PREFETCH` | `1` |
 | `FLOWFORGE_WORKER_LEASE_SECONDS` | `90` |
 | `FLOWFORGE_WORKER_LEASE_RENEWAL_SECONDS` | `20` |
-| `FLOWFORGE_WORKER_MAX_RETRIES` | `3` (initial attempt not included) |
+| `FLOWFORGE_WORKER_MAX_RETRIES` | `3` (additional retries) |
 | `FLOWFORGE_WORKER_RETRY_DELAY_MILLIS` | `30000` |
 | `FLOWFORGE_WORKER_RETRY_CONFIRM_TIMEOUT_MILLIS` | `5000` |
 | `FLOWFORGE_RABBITMQ_RETRY_QUEUE` | `<main-queue>.retry` |
 | `FLOWFORGE_RABBITMQ_DEAD_LETTER_QUEUE` | `<main-queue>.dead` |
-| `FLOWFORGE_RABBITMQ_DEAD_LETTER_EXCHANGE` | Unset |
 
-The worker uses bounded fixed-delay retries, not exponential backoff. Inspect SQL execution state and side effects before manually replaying a dead-lettered request.
+Retries use a bounded fixed delay, not exponential backoff. Inspect execution state and side effects before manually replaying a dead-lettered request.

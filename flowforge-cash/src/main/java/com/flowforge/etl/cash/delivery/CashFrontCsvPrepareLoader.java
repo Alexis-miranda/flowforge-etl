@@ -47,6 +47,10 @@ public class CashFrontCsvPrepareLoader implements StepExecutor {
         }
 
         List<?> records = context.getRequired(inputKey, List.class);
+        if (records.isEmpty()) {
+            // There is no FRONT output when every source row was rejected.
+            return;
+        }
 
         char delimiter = resolveDelimiter(
                 step.configuration().get("delimiter"));

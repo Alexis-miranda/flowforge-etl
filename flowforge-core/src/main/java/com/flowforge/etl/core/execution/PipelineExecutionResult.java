@@ -28,7 +28,10 @@ public record PipelineExecutionResult(
         String errorMessage,
         Instant startedAt,
         Instant finishedAt,
-        List<StepExecutionRecord> stepHistory) {
+        List<StepExecutionRecord> stepHistory,
+        int totalRecords,
+        int validRecords,
+        int rejectedRecords) {
 
     /**
      * Retains source compatibility with the original result constructor.
@@ -42,7 +45,16 @@ public record PipelineExecutionResult(
             Instant startedAt,
             Instant finishedAt) {
         this(executionId, pipelineId, status, failedStepId, errorMessage,
-                startedAt, finishedAt, List.of());
+                startedAt, finishedAt, List.of(), 0, 0, 0);
+    }
+
+    /** Retains compatibility with callers that supply step history only. */
+    public PipelineExecutionResult(
+            String executionId, String pipelineId, PipelineStatus status,
+            String failedStepId, String errorMessage, Instant startedAt,
+            Instant finishedAt, List<StepExecutionRecord> stepHistory) {
+        this(executionId, pipelineId, status, failedStepId, errorMessage,
+                startedAt, finishedAt, stepHistory, 0, 0, 0);
     }
 
     public PipelineExecutionResult {
@@ -58,6 +70,10 @@ public record PipelineExecutionResult(
         if (startedAt == null || finishedAt == null) {
             throw new IllegalArgumentException("Execution timestamps must not be null");
         }
+        if (totalRecords < 0 || validRecords < 0 || rejectedRecords < 0
+                || totalRecords != validRecords + rejectedRecords) {
+            throw new IllegalArgumentException("Execution record counts are invalid");
+        }
         if (finishedAt.isBefore(startedAt)) {
             throw new IllegalArgumentException(
                     "Execution finish timestamp must not be before start timestamp");
@@ -70,7 +86,7 @@ public record PipelineExecutionResult(
             throw new IllegalArgumentException(
                     "Failed executions must include an error message");
         }
-        if (status != PipelineStatus.FAILED
+        if ((status == PipelineStatus.SUCCEEDED || status == PipelineStatus.PARTIAL_SUCCESS)
                 && (failedStepId != null || errorMessage != null)) {
             throw new IllegalArgumentException(
                     "Successful executions must not contain failure details");
@@ -111,7 +127,8 @@ public record PipelineExecutionResult(
             }
         }
 
-        if (pipelineStatus == PipelineStatus.SUCCEEDED) {
+        if (pipelineStatus == PipelineStatus.SUCCEEDED
+                || pipelineStatus == PipelineStatus.PARTIAL_SUCCESS) {
             if (failedIndex >= 0 || stepHistory.stream().anyMatch(
                     record -> record.status() != StepExecutionStatus.SUCCEEDED)) {
                 throw new IllegalArgumentException(
@@ -120,8 +137,40 @@ public record PipelineExecutionResult(
             return;
         }
 
-        if (failedIndex < 0
-                || !stepHistory.get(failedIndex).stepId().equals(failedStepId)) {
+        if (failedIndex < 0) {
+            // When validation rejects every row, persistence must still run so
+            // rejected records are retained. The execution is then failed as a
+            // validation outcome (not as a failed step): completed steps remain
+            // SUCCEEDED and only steps after persistence are SKIPPED.
+            int validationIndex = -1;
+            int firstSkippedIndex = -1;
+            boolean validAllRejectedHistory = "validate-cash".equals(failedStepId);
+            for (int index = 0; index < stepHistory.size(); index++) {
+                StepExecutionRecord record = stepHistory.get(index);
+                if ("validate-cash".equals(record.stepId())) {
+                    validationIndex = index;
+                }
+                if (record.status() == StepExecutionStatus.SKIPPED
+                        && firstSkippedIndex < 0) {
+                    firstSkippedIndex = index;
+                }
+                if (firstSkippedIndex < 0
+                        && record.status() != StepExecutionStatus.SUCCEEDED) {
+                    validAllRejectedHistory = false;
+                }
+                if (firstSkippedIndex >= 0
+                        && record.status() != StepExecutionStatus.SKIPPED) {
+                    validAllRejectedHistory = false;
+                }
+            }
+            validAllRejectedHistory &= validationIndex >= 0;
+            if (validAllRejectedHistory) {
+                return;
+            }
+            throw new IllegalArgumentException(
+                    "Failed execution history must identify its failed step");
+        }
+        if (!stepHistory.get(failedIndex).stepId().equals(failedStepId)) {
             throw new IllegalArgumentException(
                     "Failed execution history must identify its failed step");
         }
@@ -145,7 +194,12 @@ public record PipelineExecutionResult(
     }
 
     public boolean succeeded() {
-        return status == PipelineStatus.SUCCEEDED;
+        return status == PipelineStatus.SUCCEEDED
+                || status == PipelineStatus.PARTIAL_SUCCESS;
+    }
+
+    public boolean partiallySucceeded() {
+        return status == PipelineStatus.PARTIAL_SUCCESS;
     }
 
     public Duration duration() {

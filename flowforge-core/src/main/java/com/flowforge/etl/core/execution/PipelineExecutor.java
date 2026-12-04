@@ -98,7 +98,7 @@ public class PipelineExecutor {
                 stepExecutor = executorRegistry.resolve(step);
             } catch (IllegalStateException exception) {
                 return failExecution(execution, pipeline.id(), step, index,
-                        steps, history, exception, stepStartedAt);
+                        steps, history, exception, stepStartedAt, context);
             }
             try {
                 stepExecutor.execute(step, context);
@@ -106,17 +106,59 @@ public class PipelineExecutor {
                 throw lostLease;
             } catch (RuntimeException exception) {
                 return failExecution(execution, pipeline.id(), step, index,
-                        steps, history, exception, stepStartedAt);
+                        steps, history, exception, stepStartedAt, context);
             }
             context.assertLeaseValid();
             history.recordSucceeded(step, stepStartedAt);
             persistence.persistStepFinish(execution.executionId(),
                     history.records().get(history.records().size() - 1));
+
+            // Even when every row is rejected, let persist-cash commit the
+            // rejected rows before terminating. The FRONT preparation step
+            // is a no-op for an empty valid-record list.
+            String processingStatus = context.get("cash.processingStatus", String.class);
+            if ("FAILED".equals(processingStatus) && "persist-cash".equals(step.id())) {
+                String validationError = context.get(
+                        "cash.validationErrorMessage", String.class);
+                String message = validationError == null
+                        ? "Cash validation failed" : validationError;
+                PipelineStep validationStep = steps.stream()
+                        .filter(candidate -> "validate-cash".equals(candidate.id()))
+                        .findFirst()
+                        .orElse(step);
+                history.recordSkippedAfterFailure(steps, index, validationStep);
+                List<StepExecutionRecord> records = history.records();
+                for (int skippedIndex = index + 1;
+                     skippedIndex < records.size(); skippedIndex++) {
+                    persistence.persistStepFinish(
+                            execution.executionId(), records.get(skippedIndex));
+                }
+                execution.fail();
+                notifyStatus(pipeline.id(), execution.status());
+                return persistence.persistResult(toResult(
+                        execution, "validate-cash", message, history, context));
+            }
         }
         context.assertLeaseValid();
-        execution.completeSuccessfully();
+        Integer rejectedRecords = context.get("cash.rejectedRecords", Integer.class);
+        Integer validRecords = context.get("cash.validRecords", Integer.class);
+        if (rejectedRecords != null && rejectedRecords > 0
+                && validRecords != null && validRecords == 0) {
+            String error = "Cash validation rejected all "
+                    + rejectedRecords + " record(s); no valid records were available to publish";
+            execution.fail();
+            notifyStatus(pipeline.id(), execution.status());
+            return persistence.persistResult(toResult(
+                    execution, "validate-cash", error, history, context));
+        }
+        if (rejectedRecords != null && rejectedRecords > 0
+                && validRecords != null && validRecords > 0) {
+            execution.completePartiallySuccessfully();
+        } else {
+            execution.completeSuccessfully();
+        }
         notifyStatus(pipeline.id(), execution.status());
-        return persistence.persistResult(toResult(execution, null, null, history));
+        return persistence.persistResult(toResult(execution, null, null, history, context));
     }
 
     private void validatePipeline(PipelineDefinition pipeline) {
@@ -125,7 +167,8 @@ public class PipelineExecutor {
 
     private PipelineExecutionResult failExecution(PipelineExecution execution, String pipelineId,
             PipelineStep failedStep, int failedIndex, List<PipelineStep> steps,
-            StepExecutionHistory history, RuntimeException exception, Instant stepStartedAt) {
+            StepExecutionHistory history, RuntimeException exception, Instant stepStartedAt,
+            PipelineExecutionContext context) {
         String errorMessage = history.recordFailed(failedStep, exception, stepStartedAt);
         history.recordSkippedAfterFailure(steps, failedIndex, failedStep);
         List<StepExecutionRecord> records = history.records();
@@ -134,14 +177,22 @@ public class PipelineExecutor {
         }
         execution.fail();
         notifyStatus(pipelineId, execution.status());
-        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history));
+        return persistence.persistResult(toResult(execution, failedStep.id(), errorMessage, history, context));
     }
 
     private PipelineExecutionResult toResult(PipelineExecution execution, String failedStepId,
-            String errorMessage, StepExecutionHistory history) {
+            String errorMessage, StepExecutionHistory history,
+            PipelineExecutionContext context) {
+        int total = context == null ? 0 : valueOrZero(context.get("cash.totalRecords", Integer.class));
+        int valid = context == null ? 0 : valueOrZero(context.get("cash.validRecords", Integer.class));
+        int rejected = context == null ? 0 : valueOrZero(context.get("cash.rejectedRecords", Integer.class));
         return new PipelineExecutionResult(execution.executionId(), execution.pipelineId(),
                 execution.status(), failedStepId, errorMessage, execution.startedAt(),
-                execution.finishedAt(), history.records());
+                execution.finishedAt(), history.records(), total, valid, rejected);
+    }
+
+    private int valueOrZero(Integer value) {
+        return value == null ? 0 : value;
     }
 
     /** Notifies the listener without interrupting execution if it fails. */

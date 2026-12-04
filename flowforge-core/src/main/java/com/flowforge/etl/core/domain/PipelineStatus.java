@@ -15,6 +15,9 @@ public enum PipelineStatus {
     /** The pipeline completed successfully. */
     SUCCEEDED,
 
+    /** The pipeline completed while rejecting one or more input records. */
+    PARTIAL_SUCCESS,
+
     /** The pipeline execution failed. */
     FAILED
 }

@@ -1,0 +1,2 @@
+# Golden files are compared byte for byte (the FRONT CSV uses CRLF).
+flowforge-cash/src/test/resources/golden/** -text
