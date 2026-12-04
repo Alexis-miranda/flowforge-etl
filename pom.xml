@@ -24,6 +24,45 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
+        <!-- Keep aligned with the Flyway version managed by the Spring Boot BOM used in flowforge-api. -->
+        <flyway.version>12.11.0</flyway.version>
     </properties>
+
+    <build>
+        <plugins>
+            <!--
+              Applies the PostgreSQL migrations without starting the API:
+              mvn -N flyway:migrate   (-N: run once, at the root only)
+              Connection settings come from FLOWFORGE_DB_JDBC_URL, FLOWFORGE_DB_USER and FLOWFORGE_DB_PASSWORD.
+            -->
+            <plugin>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-maven-plugin</artifactId>
+                <version>${flyway.version}</version>
+                <configuration>
+                    <url>${env.FLOWFORGE_DB_JDBC_URL}</url>
+                    <user>${env.FLOWFORGE_DB_USER}</user>
+                    <password>${env.FLOWFORGE_DB_PASSWORD}</password>
+                    <locations>
+                        <location>filesystem:${project.basedir}/flowforge-connectors/src/main/resources/db/migration/postgresql</location>
+                    </locations>
+                    <baselineOnMigrate>true</baselineOnMigrate>
+                    <baselineVersion>0</baselineVersion>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-database-postgresql</artifactId>
+                        <version>${flyway.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.postgresql</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>42.7.5</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

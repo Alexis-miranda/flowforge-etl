@@ -53,14 +53,13 @@ Create the database:
 CREATE DATABASE flowforge;
 ```
 
-Apply the baseline scripts in order:
+Apply the Flyway migrations (the API also applies them on startup):
 
 ```bash
-psql -h localhost -U "$FLOWFORGE_DB_USER" -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
-psql -h localhost -U "$FLOWFORGE_DB_USER" -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
+mvn -N flyway:migrate
 ```
 
-The API also initializes its user table from `flowforge-api/src/main/resources/schema.sql`. See [PostgreSQL setup](../postgresql/README.md) for details. The scripts create the baseline schema; they do not migrate existing data from SQL Server.
+See [PostgreSQL setup](../postgresql/README.md) for details, including how an existing database created with the old hand-applied scripts is upgraded. The migrations do not move data from SQL Server.
 
 ## Build and automated tests
 

@@ -1,22 +1,19 @@
 # PostgreSQL setup
 
-PostgreSQL is the default development provider. Create the database first:
+PostgreSQL 17 is the primary database. The schema is managed with **Flyway**; the
+migrations live in
+[`flowforge-connectors/src/main/resources/db/migration/postgresql`](../../flowforge-connectors/src/main/resources/db/migration/postgresql).
+
+| Migration | Content |
+|---|---|
+| `V1__baseline.sql` | Execution and step audit, request payload, outbox, execution lease, Cash staging, rejected records, master/audit, load control, output delivery, source registry, simulated FRONT receipts and application users. It consolidates the former hand-applied scripts `001` to `004` and the API's `schema.sql`. |
+
+## Fresh database
+
+Create the database (once):
 
 ```sql
 CREATE DATABASE flowforge;
-```
-
-Then connect to `flowforge` and apply the migrations in order:
-
-```bash
-psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
-psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
-```
-
-Apply the simulated FRONT receiver schema after the Cash schema:
-
-```bash
-psql -h localhost -p 5432 -U YOUR_POSTGRES_USER -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/004-front-simulator.sql
 ```
 
 Configure the process environment (do not commit credentials):
@@ -29,8 +26,33 @@ export FLOWFORGE_DB_PASSWORD=YOUR_POSTGRES_PASSWORD
 export FLOWFORGE_RABBITMQ_URI=amqp://guest:guest@localhost:5672
 ```
 
-Both the REST API and Cash worker use the same provider selection and repository contracts. The SQL Server adapter remains available with `FLOWFORGE_DB_PROVIDER=sqlserver` and its SQL Server JDBC URL.
+Then either start the API, which runs pending migrations on startup, or apply them
+without starting anything:
 
-The PostgreSQL scripts are the PostgreSQL equivalents of the existing execution, step-audit, outbox, lease, and Cash business schemas. The original SQL Server scripts remain unchanged. These scripts use `CREATE TABLE IF NOT EXISTS`; they are intended for a fresh PostgreSQL database and do not migrate data from SQL Server. Back up and migrate business data separately before switching an existing installation.
+```bash
+mvn -N flyway:migrate     # -N: run once, at the repository root
+mvn -N flyway:info        # show the applied versions
+```
 
-For local verification, run `mvn --batch-mode clean verify` from the repository root. PostgreSQL integration verification should use a dedicated test database, not production data.
+The Cash worker does not run migrations; apply them (or start the API) before starting it.
+
+## Existing database created with the old scripts
+
+Flyway is configured with `baselineOnMigrate=true` and `baselineVersion=0`. On a
+database that already has tables but no `flyway_schema_history`, Flyway records a
+version 0 baseline and then runs `V1`. Every statement in `V1` is idempotent
+(`CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`), so it only creates missing
+tables and normalizes the execution constraint names (the former `003` upgrade). No
+data is changed. Back up the database before the first migration anyway.
+
+`PostgresFlywayMigrationIntegrationTest` checks both paths (empty database and a
+database built with the old `001` + `002` scripts) on throwaway databases; the
+configured user needs the `CREATEDB` privilege for that test.
+
+## Adding a migration
+
+Add a new `V<n>__<description>.sql` file. Never edit a migration that has already
+been applied somewhere: Flyway validates checksums and will refuse to start.
+
+The SQL Server adapter keeps its own scripts under `docs/cash/sql` and `docs/sql`;
+they are not managed by Flyway.

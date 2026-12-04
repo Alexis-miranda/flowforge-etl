@@ -13,7 +13,7 @@ Required environment variables:
 - `FLOWFORGE_DB_PASSWORD`
 - `FLOWFORGE_RABBITMQ_URI`
 
-The API uses PostgreSQL and initializes the application-user table from `flowforge-api/src/main/resources/schema.sql`. The execution/Cash PostgreSQL baseline is in `docs/postgresql`.
+The API uses PostgreSQL and applies the Flyway migrations in `flowforge-connectors/src/main/resources/db/migration/postgresql` on startup, including the application-user table. See [PostgreSQL setup](postgresql/README.md).
 
 Initial administrator bootstrap variables (required only when the database has no ADMIN):
 

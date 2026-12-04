@@ -58,11 +58,7 @@ The core engine is not coupled to the Cash business workflow. The Cash module co
 
 ## Persistence model
 
-The PostgreSQL baseline scripts are:
-
-- `docs/postgresql/001-request-outbox.sql`: execution audit, step audit, request payload, outbox and execution lease.
-- `docs/postgresql/002-cash-schema.sql`: Cash staging, rejected records, master/audit, load control and output delivery.
-- `flowforge-api/src/main/resources/schema.sql`: application user table.
+The PostgreSQL schema is managed by Flyway (`flowforge-connectors/src/main/resources/db/migration/postgresql`). `V1__baseline.sql` contains the execution audit, step audit, request payload, outbox and execution lease tables; the Cash staging, rejected, master/audit, load-control and output-delivery tables; the source registry; simulated FRONT receipts; and the application user table. The API runs pending migrations on startup. See [PostgreSQL setup](postgresql/README.md).
 
 The lease table is intentionally independent from the execution audit row: a worker can acquire a lease before creating the RUNNING execution snapshot. The lease fencing token is monotonic and retained across release/reacquisition.
 

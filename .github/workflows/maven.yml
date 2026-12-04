@@ -21,7 +21,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify (Java 21 + SQL Server)
+    # SQL Server is an alternative adapter, not the primary database: run it on demand only.
+    name: Verify (Java 21 + SQL Server, manual)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -175,19 +177,13 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Apply PostgreSQL migrations
-        env:
-          PGPASSWORD: flowforge-ci
+      - name: Apply PostgreSQL migrations with Flyway
         run: |
           set -euo pipefail
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/004-front-simulator.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.etlexecution'), to_regclass('public.etlstepexecution'), to_regclass('public.etloutboxmessage'), to_regclass('public.etlexecutionlease'), to_regclass('public.cashstaging'), to_regclass('public.cashoutputdelivery'), to_regclass('public.frontsimulatorreceipt');"
-          # Reapply to check migration idempotence.
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/001-request-outbox.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/002-cash-schema.sql
-          psql -h localhost -U flowforge -d flowforge -v ON_ERROR_STOP=1 -f docs/postgresql/004-front-simulator.sql
+          mvn --batch-mode --no-transfer-progress -N flyway:migrate
+          # A second run must find nothing to apply.
+          mvn --batch-mode --no-transfer-progress -N flyway:migrate
+          mvn --batch-mode --no-transfer-progress -N flyway:info
 
-      - name: Build and run provider-independent tests
+      - name: Build and run all tests against PostgreSQL
         run: mvn --batch-mode --no-transfer-progress clean verify

@@ -1,15 +1,13 @@
 # Cash database setup
 
-**PostgreSQL is the default development provider for the current Cash MVP.** For a fresh local PostgreSQL database, follow [PostgreSQL setup](../../postgresql/README.md) and apply its ordered baseline scripts.
+**PostgreSQL is the default development provider for the current Cash MVP.** For a fresh local PostgreSQL database, follow [PostgreSQL setup](../../postgresql/README.md) and apply the Flyway migrations.
 
 The SQL Server scripts in this directory remain available for the alternative/legacy SQL Server Cash adapter. They are not required for the default PostgreSQL setup and do not migrate data between database engines.
 
 ## PostgreSQL (default)
 
 1. Create a dedicated database named `flowforge`.
-2. Apply `docs/postgresql/001-request-outbox.sql`.
-3. Apply `docs/postgresql/002-cash-schema.sql`.
-4. Start the API; it initializes the application-user table from `flowforge-api/src/main/resources/schema.sql`.
+2. Run `mvn -N flyway:migrate` from the repository root, or start the API, which applies the migrations on startup.
 
 See [PostgreSQL setup](../../postgresql/README.md) for connection variables and commands.
 
