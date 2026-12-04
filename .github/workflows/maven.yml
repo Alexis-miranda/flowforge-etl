@@ -180,10 +180,10 @@ jobs:
       - name: Apply PostgreSQL migrations with Flyway
         run: |
           set -euo pipefail
-          mvn --batch-mode --no-transfer-progress -N flyway:migrate
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:migrate
           # A second run must find nothing to apply.
-          mvn --batch-mode --no-transfer-progress -N flyway:migrate
-          mvn --batch-mode --no-transfer-progress -N flyway:info
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:migrate
+          mvn --batch-mode --no-transfer-progress -N org.flywaydb:flyway-maven-plugin:info
 
       - name: Build and run all tests against PostgreSQL
         run: mvn --batch-mode --no-transfer-progress clean verify
