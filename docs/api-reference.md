@@ -63,7 +63,7 @@ The authorization matrix above is tested row by row in `ApiSecurityTest`.
 
 ## Errors
 
-Errors use RFC 9457 Problem Details (`application/problem+json`): `status`, `title`, `detail`. For compatibility with the current dashboard the same text is repeated in an `error` property; it will be removed once the frontend reads `detail`.
+Errors use RFC 9457 Problem Details (`application/problem+json`): `status`, `title`, `detail` (the human-readable message), `instance`.
 
 | Status | When |
 | --- | --- |

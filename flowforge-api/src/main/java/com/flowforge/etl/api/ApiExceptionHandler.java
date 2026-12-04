@@ -17,9 +17,6 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 /**
  * Turns failures into RFC 9457 problem details ({@code application/problem+json}) without
  * exposing stack traces or internal messages.
- *
- * <p>Each problem also carries an {@code error} property with the same text as
- * {@code detail}, for clients written against the earlier {@code {"error": ...}} body.</p>
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -63,8 +60,6 @@ public class ApiExceptionHandler {
     }
 
     static ProblemDetail problem(HttpStatusCode status, String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setProperty("error", detail);
-        return problem;
+        return ProblemDetail.forStatusAndDetail(status, detail);
     }
 }

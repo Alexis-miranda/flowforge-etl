@@ -141,7 +141,8 @@ class ApiSecurityTest {
         mvc.perform(call("GET", "/api/executions/" + UUID.randomUUID()).with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.error").exists());
+                .andExpect(jsonPath("$.detail").value("Execution request not found"))
+                .andExpect(jsonPath("$.error").doesNotExist());
     }
 
     @Test

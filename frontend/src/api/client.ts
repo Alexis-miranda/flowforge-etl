@@ -83,8 +83,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 async function problemMessage(response: Response): Promise<string> {
   try {
-    const problem = await response.json() as { detail?: string; title?: string; error?: string; message?: string };
-    return problem.detail || problem.error || problem.message || problem.title || `HTTP ${response.status}`;
+    const problem = await response.json() as { detail?: string; title?: string };
+    return problem.detail || problem.title || `HTTP ${response.status}`;
   } catch {
     return `HTTP ${response.status}`;
   }

@@ -107,8 +107,10 @@ Current reliability boundaries: a crash after the broker confirms but before the
 - Spring Security protects API routes using stateless HTTP Basic authentication.
 - Password hashes use BCrypt (work factor 12).
 - Roles: `ADMIN` and `VIEWER`.
-- ADMIN can read, upload, submit and manage users.
-- VIEWER is read-only for execution and Cash query endpoints.
+- ADMIN can read, upload CSVs (which queues executions), and manage sources and users.
+- VIEWER is read-only for executions, statistics, pipelines, system info and Cash results, and can change their own password.
+- The full route-by-role matrix is in [api-reference.md](api-reference.md#endpoints) and is tested by `ApiSecurityTest`.
+- The dashboard keeps the Basic credentials inside its API client module (not React state, not `localStorage`); a reload signs out. Hidden buttons are a convenience; the API decides.
 - User records are stored in PostgreSQL. The initial ADMIN is created from environment variables only if no ADMIN exists.
 - The API binds to loopback by default; CORS allows local Vite development origins.
 
@@ -121,7 +123,8 @@ This is a local-development baseline. HTTP Basic must not be exposed over plain 
 - RabbitMQ for asynchronous requests.
 - Apache Commons CSV for CSV parsing.
 - React 18, TypeScript 5 and Vite for the dashboard.
-- JUnit 5 and Mockito for automated tests.
+- JUnit 5, Mockito, ArchUnit and Testcontainers for backend tests; Vitest and Testing Library for the dashboard.
+- React Router for dashboard navigation.
 
 ## API layer
 

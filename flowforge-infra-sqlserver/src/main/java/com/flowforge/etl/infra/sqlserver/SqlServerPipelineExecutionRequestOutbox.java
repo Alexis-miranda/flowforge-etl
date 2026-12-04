@@ -147,46 +147,6 @@ public final class SqlServerPipelineExecutionRequestOutbox
         }
     }
 
-    @Override
-    public List<com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus>
-    findRecentRequests(int limit) {
-        if (limit < 1 || limit > 100) {
-            throw new IllegalArgumentException("Limit must be between 1 and 100");
-        }
-
-        String sql = """
-                SELECT TOP (?) r.ExecutionId, r.PipelineType, r.RequestedAt, r.Payload,
-                       o.Status, o.PublishAttempts, o.LastError
-                FROM dbo.ETLPipelineExecutionRequest r
-                INNER JOIN dbo.ETLOutboxMessage o ON o.ExecutionId = r.ExecutionId
-                ORDER BY r.RequestedAt DESC, r.ExecutionId DESC
-                """;
-        List<com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus> requests =
-                new ArrayList<>();
-
-        try (Connection connection = SqlServerConnectionFactory.openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, limit);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    requests.add(new com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus(
-                            UUID.fromString(resultSet.getString("ExecutionId")),
-                            resultSet.getString("PipelineType"),
-                            resultSet.getString("Status"),
-                            resultSet.getTimestamp("RequestedAt").toInstant(),
-                            resultSet.getInt("PublishAttempts"),
-                            resultSet.getString("LastError"),
-                            sourceFile(resultSet.getBytes("Payload"))));
-                }
-            }
-        } catch (SQLException exception) {
-            throw new IllegalStateException(
-                    "Could not find recent pipeline execution requests", exception);
-        }
-
-        return List.copyOf(requests);
-    }
-
     private String sourceFile(byte[] payload) {
         PipelineExecutionRequest request = codec.deserialize(payload);
         String sourceFile = request.parameters().get("sourceFile");
