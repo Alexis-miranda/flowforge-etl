@@ -1,43 +1,16 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.connectors.database.DatabaseAdapterFactory;
-import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.serialization.PipelineExecutionRequestJsonCodec;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.annotation.Bean;
 
+/**
+ * The REST API. It records execution requests in the PostgreSQL outbox and reads execution
+ * state; it does not talk to RabbitMQ. The worker dispatches the outbox and runs executions.
+ */
 @SpringBootApplication
 public class FlowForgeApiApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(FlowForgeApiApplication.class, args);
-    }
-
-    @Bean
-    PipelineExecutionRequestJsonCodec requestCodec() {
-        return new PipelineExecutionRequestJsonCodec();
-    }
-
-    @Bean
-    PipelineExecutionRequestOutbox requestOutbox(PipelineExecutionRequestJsonCodec codec) {
-        return DatabaseAdapterFactory.requestOutbox(codec);
-    }
-
-    @Bean
-    PipelineExecutionRepository executionRepository() {
-        return DatabaseAdapterFactory.executionRepository();
-    }
-
-    @Bean
-    ExecutionRequestService executionRequestService(PipelineExecutionRequestOutbox outbox) {
-        return new ExecutionRequestService(outbox, java.time.Clock.systemUTC());
-    }
-
-    @Bean
-    ExecutionQueryService executionQueryService(
-            PipelineExecutionRepository repository, PipelineExecutionRequestOutbox outbox) {
-        return new ExecutionQueryService(repository, outbox);
     }
 }

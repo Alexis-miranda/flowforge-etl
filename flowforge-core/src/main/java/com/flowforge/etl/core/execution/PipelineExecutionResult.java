@@ -138,33 +138,23 @@ public record PipelineExecutionResult(
         }
 
         if (failedIndex < 0) {
-            // When validation rejects every row, persistence must still run so
-            // rejected records are retained. The execution is then failed as a
-            // validation outcome (not as a failed step): completed steps remain
-            // SUCCEEDED and only steps after persistence are SKIPPED.
-            int validationIndex = -1;
-            int firstSkippedIndex = -1;
-            boolean validAllRejectedHistory = "validate-cash".equals(failedStepId);
-            for (int index = 0; index < stepHistory.size(); index++) {
-                StepExecutionRecord record = stepHistory.get(index);
-                if ("validate-cash".equals(record.stepId())) {
-                    validationIndex = index;
-                }
-                if (record.status() == StepExecutionStatus.SKIPPED
-                        && firstSkippedIndex < 0) {
-                    firstSkippedIndex = index;
-                }
-                if (firstSkippedIndex < 0
-                        && record.status() != StepExecutionStatus.SUCCEEDED) {
-                    validAllRejectedHistory = false;
-                }
-                if (firstSkippedIndex >= 0
-                        && record.status() != StepExecutionStatus.SKIPPED) {
-                    validAllRejectedHistory = false;
+            // An outcome policy may fail an execution in which no step threw, for example
+            // when validation rejected every row but persistence still had to keep them.
+            // The failure is then attributed to a step that SUCCEEDED; every step up to
+            // the first skipped one succeeded and every step after it was skipped.
+            boolean attributedStepSucceeded = false;
+            boolean skippedSeen = false;
+            for (StepExecutionRecord record : stepHistory) {
+                if (record.status() == StepExecutionStatus.SKIPPED) {
+                    skippedSeen = true;
+                } else if (skippedSeen || record.status() != StepExecutionStatus.SUCCEEDED) {
+                    throw new IllegalArgumentException(
+                            "Failed execution history must identify its failed step");
+                } else if (record.stepId().equals(failedStepId)) {
+                    attributedStepSucceeded = true;
                 }
             }
-            validAllRejectedHistory &= validationIndex >= 0;
-            if (validAllRejectedHistory) {
+            if (attributedStepSucceeded) {
                 return;
             }
             throw new IllegalArgumentException(

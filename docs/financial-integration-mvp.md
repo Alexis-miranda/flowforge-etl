@@ -13,9 +13,12 @@ The first complete business flow is CASH. BROKERS and ACCOUNTS may provide small
 The implementation should reuse the existing Maven modules and capabilities:
 
 - `flowforge-core`: pipeline execution contracts, stages and execution model.
-- `flowforge-connectors`: file/database adapters and connector abstractions.
+- `flowforge-connectors`: CSV and SFTP connectors.
+- `flowforge-infra-postgres`: PostgreSQL adapters and Flyway migrations.
+- `flowforge-worker`: worker process and Cash CLIs.
 - `flowforge-cash`: CASH-specific extraction, validation, persistence and output.
-- `flowforge-messaging`: Outbox and asynchronous messaging.
+- `flowforge-application`: outbox dispatch and execution request processing.
+- `flowforge-infra-rabbitmq`: RabbitMQ messaging.
 - `flowforge-api`: REST API, authentication and operational endpoints.
 - `frontend`: operational dashboard.
 

@@ -89,7 +89,8 @@ class CashGoldenOutputTest {
         }
         steps.add(new PipelineStep("capture", "Capture context", StepType.LOAD, steps.size() + 1,
                 new StepConfiguration(Map.of("connector", "golden-capture"))));
-        return new PipelineDefinition(production.id(), production.name(), production.description(), steps);
+        return new PipelineDefinition(production.id(), production.name(), production.description(), steps,
+                production.outcomePolicy());
     }
 
     private static String rejectionsAsCsv(Object rejected) {

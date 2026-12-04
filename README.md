@@ -60,10 +60,14 @@ Maven modules:
 | Module | Responsibility |
 | --- | --- |
 | `flowforge-core` | Pipeline model, execution engine, step execution and repository contracts. |
-| `flowforge-connectors` | CSV, database and SFTP adapters. |
-| `flowforge-cash` | Cash-specific pipeline, persistence, CLI, worker and output recovery. |
-| `flowforge-messaging` | Request contracts, serialization, RabbitMQ consumer/publisher, retry and outbox abstractions. |
-| `flowforge-api` | Authenticated REST API, request submission, upload and query endpoints. |
+| `flowforge-application` | Use cases around the engine: request contract, outbox dispatch and lease-protected request processing. |
+| `flowforge-cash` | Cash pipeline: validation, FRONT output, delivery and recovery, with its PostgreSQL adapters. |
+| `flowforge-infra-postgres` | PostgreSQL adapters for the engine and application ports, and the Flyway migrations. |
+| `flowforge-infra-rabbitmq` | RabbitMQ consumer/publisher, retry policy and JSON request codec. |
+| `flowforge-connectors` | CSV and SFTP connectors. |
+| `flowforge-api` | Spring Boot REST API: authentication, upload, request submission and queries. |
+| `flowforge-worker` | Spring Boot process without a web server: RabbitMQ consumer, outbox dispatcher and Cash CLIs. |
+| `flowforge-infra-sqlserver` | Optional SQL Server adapters, built only with `-Psqlserver`. |
 | `frontend` | React dashboard and user administration interface. |
 
 See [architecture](docs/architecture.md) and [PostgreSQL setup](docs/postgresql/README.md).
@@ -98,11 +102,11 @@ mvn -pl flowforge-api -am -DskipTests package
 java -jar flowforge-api/target/flowforge-api-0.1.0-SNAPSHOT.jar
 ```
 
-Run the Cash worker in another terminal:
+Run the worker in another terminal (it consumes requests and dispatches the outbox):
 
 ```bash
-mvn -pl flowforge-cash org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
-  -Dexec.mainClass=com.flowforge.etl.cash.worker.CashPipelineWorker
+mvn -pl flowforge-worker -am -DskipTests package
+java -jar flowforge-worker/target/flowforge-worker-0.1.0-SNAPSHOT.jar
 ```
 
 Run the dashboard:

@@ -28,7 +28,7 @@ The legacy Cash workflow expects a database named `FlowForgeETL_Dev`. Create it 
 
 The optional `02-cash-reconciliation-schema.sql` creates reconciliation tables; the first Cash workflow does not use them.
 
-Configure `FLOWFORGE_DB_PROVIDER=sqlserver` and the SQL Server JDBC URL, username and password. Example local-only JDBC URL:
+These scripts serve the optional `flowforge-infra-sqlserver` module, which is built only with `mvn -Psqlserver verify`. The API and the worker do not use SQL Server: they are wired to PostgreSQL. The module's integration tests read the SQL Server JDBC URL, username and password from `FLOWFORGE_DB_JDBC_URL`, `FLOWFORGE_DB_USER` and `FLOWFORGE_DB_PASSWORD`. Example local-only JDBC URL:
 
 ```text
 jdbc:sqlserver://localhost:1433;databaseName=FlowForgeETL_Dev;encrypt=true;trustServerCertificate=true

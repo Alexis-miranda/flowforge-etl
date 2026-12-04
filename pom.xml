@@ -15,17 +15,25 @@
 
     <modules>
         <module>flowforge-core</module>
+        <module>flowforge-application</module>
+        <module>flowforge-infra-postgres</module>
         <module>flowforge-connectors</module>
         <module>flowforge-cash</module>
-        <module>flowforge-messaging</module>
+        <module>flowforge-infra-rabbitmq</module>
         <module>flowforge-api</module>
+        <module>flowforge-worker</module>
+        <module>flowforge-architecture-tests</module>
     </modules>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
-        <!-- Keep aligned with the Flyway version managed by the Spring Boot BOM used in flowforge-api. -->
+        <!-- Spring Boot for the two executables, flowforge-api and flowforge-worker. -->
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <!-- Keep aligned with the Flyway version managed by the Spring Boot BOM. -->
         <flyway.version>12.11.0</flyway.version>
+        <!-- Keep aligned with the Spring Boot BOM. -->
+        <testcontainers.version>2.0.5</testcontainers.version>
     </properties>
 
     <build>
@@ -44,7 +52,7 @@
                     <user>${env.FLOWFORGE_DB_USER}</user>
                     <password>${env.FLOWFORGE_DB_PASSWORD}</password>
                     <locations>
-                        <location>filesystem:${project.basedir}/flowforge-connectors/src/main/resources/db/migration/postgresql</location>
+                        <location>filesystem:${project.basedir}/flowforge-infra-postgres/src/main/resources/db/migration/postgresql</location>
                     </locations>
                     <baselineOnMigrate>true</baselineOnMigrate>
                     <baselineVersion>0</baselineVersion>
@@ -64,5 +72,18 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+          SQL Server is an optional alternative adapter. The default build, CI and the
+          executables do not compile it; activate it with -Psqlserver.
+        -->
+        <profile>
+            <id>sqlserver</id>
+            <modules>
+                <module>flowforge-infra-sqlserver</module>
+            </modules>
+        </profile>
+    </profiles>
 
 </project>

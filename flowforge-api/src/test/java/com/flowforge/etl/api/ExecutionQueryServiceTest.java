@@ -1,15 +1,19 @@
 package com.flowforge.etl.api;
 
+import com.flowforge.etl.cash.results.CashResultsRepository;
+import com.flowforge.etl.cash.results.PersistedCashRecord;
+import com.flowforge.etl.cash.results.RejectedCashRecord;
+
 import com.flowforge.etl.core.domain.PipelineStatus;
 import com.flowforge.etl.core.execution.PersistedStepExecution;
 import com.flowforge.etl.core.execution.PipelineExecutionResult;
 import com.flowforge.etl.core.execution.PipelineExecutionSnapshot;
 import com.flowforge.etl.core.execution.StepExecutionRecord;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionOutboxMessage;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestStatus;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.outbox.PipelineExecutionOutboxMessage;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestStatus;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -21,6 +25,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ExecutionQueryServiceTest {
 
+    private static final CashResultsRepository NO_CASH_RESULTS = new CashResultsRepository() {
+        @Override
+        public List<PersistedCashRecord> findCashRecords(String sourceFile) {
+            return List.of();
+        }
+
+        @Override
+        public List<RejectedCashRecord> findRejectedCashRecords(String sourceFile) {
+            return List.of();
+        }
+    };
+
     @Test
     void shouldReportQueuedBeforeWorkerCreatesExecutionSnapshot() {
         UUID id = UUID.randomUUID();
@@ -28,7 +44,7 @@ class ExecutionQueryServiceTest {
         PipelineExecutionRequestStatus requestStatus = new PipelineExecutionRequestStatus(
                 id, "cash", "PENDING", requestedAt, 0, null);
         ExecutionQueryService service = new ExecutionQueryService(
-                new EmptyExecutionRepository(), new StatusOutbox(requestStatus));
+                new EmptyExecutionRepository(), new StatusOutbox(requestStatus), NO_CASH_RESULTS);
 
         var status = service.findStatus(id).orElseThrow();
         var steps = service.findSteps(id).orElseThrow();
@@ -46,7 +62,7 @@ class ExecutionQueryServiceTest {
                 id, "cash", "PUBLISHED",
                 Instant.parse("2026-11-22T10:00:00Z"), 0, null);
         ExecutionQueryService service = new ExecutionQueryService(
-                new EmptyExecutionRepository(), new StatusOutbox(requestStatus));
+                new EmptyExecutionRepository(), new StatusOutbox(requestStatus), NO_CASH_RESULTS);
 
         assertEquals("DISPATCHED", service.findStatus(id).orElseThrow().status());
     }
@@ -54,7 +70,7 @@ class ExecutionQueryServiceTest {
     @Test
     void shouldReturnEmptyForUnknownExecution() {
         ExecutionQueryService service = new ExecutionQueryService(
-                new EmptyExecutionRepository(), new StatusOutbox(null));
+                new EmptyExecutionRepository(), new StatusOutbox(null), NO_CASH_RESULTS);
 
         assertTrue(service.findStatus(UUID.randomUUID()).isEmpty());
     }

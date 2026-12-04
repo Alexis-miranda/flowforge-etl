@@ -1,7 +1,7 @@
 package com.flowforge.etl.api;
 
-import com.flowforge.etl.messaging.outbox.PipelineExecutionRequestOutbox;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 
 import java.time.Clock;
 import java.util.Map;

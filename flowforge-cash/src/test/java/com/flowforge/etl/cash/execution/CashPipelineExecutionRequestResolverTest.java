@@ -1,8 +1,8 @@
 package com.flowforge.etl.cash.execution;
 
 import com.flowforge.etl.core.execution.PipelineExecutor;
-import com.flowforge.etl.messaging.consumer.NonRetryablePipelineExecutionRequestException;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.processing.NonRetryablePipelineExecutionRequestException;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

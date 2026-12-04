@@ -2,10 +2,10 @@ package com.flowforge.etl.cash.execution;
 
 import com.flowforge.etl.core.domain.PipelineDefinition;
 import com.flowforge.etl.core.execution.PipelineExecutor;
-import com.flowforge.etl.messaging.consumer.NonRetryablePipelineExecutionRequestException;
-import com.flowforge.etl.messaging.consumer.PipelineExecutionRequestPipeline;
-import com.flowforge.etl.messaging.consumer.PipelineExecutionRequestPipelineResolver;
-import com.flowforge.etl.messaging.request.PipelineExecutionRequest;
+import com.flowforge.etl.application.processing.NonRetryablePipelineExecutionRequestException;
+import com.flowforge.etl.application.processing.PipelineExecutionRequestPipeline;
+import com.flowforge.etl.application.processing.PipelineExecutionRequestPipelineResolver;
+import com.flowforge.etl.application.request.PipelineExecutionRequest;
 
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;

@@ -99,8 +99,8 @@ public class CashPipelineIntegrationTest {
                                         "inputKey", "rejectedCash"
                                 ))
                         )
-                )
-        );
+                ),
+                new CashOutcomePolicy());
 
         List<StepExecutor> executors = List.of(
                 new CsvExtractor(),

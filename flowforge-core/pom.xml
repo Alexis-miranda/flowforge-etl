@@ -35,6 +35,42 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
+            <!--
+              The engine must stay free of infrastructure. This fails the build as soon as a
+              framework, driver, broker client or JSON library reaches the core classpath,
+              directly or transitively. ArchUnit (flowforge-architecture-tests) checks imports.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>core-has-no-infrastructure</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>org.springframework*</exclude>
+                                        <exclude>org.postgresql</exclude>
+                                        <exclude>com.microsoft.sqlserver</exclude>
+                                        <exclude>com.rabbitmq</exclude>
+                                        <exclude>com.fasterxml.jackson*</exclude>
+                                        <exclude>tools.jackson*</exclude>
+                                        <exclude>org.flywaydb</exclude>
+                                        <exclude>org.apache.sshd</exclude>
+                                        <exclude>com.flowforge:*</exclude>
+                                    </excludes>
+                                    <message>flowforge-core must depend only on the JDK (tests may use JUnit).</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 

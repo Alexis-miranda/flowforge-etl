@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   verify:
-    # SQL Server is an alternative adapter, not the primary database: run it on demand only.
+    # SQL Server is an optional adapter (flowforge-infra-sqlserver, -Psqlserver): run it on demand only.
+    # PostgreSQL integration tests in this job use Testcontainers.
     name: Verify (Java 21 + SQL Server, manual)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -53,7 +54,6 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      FLOWFORGE_DB_PROVIDER: sqlserver
       MSSQL_SA_PASSWORD: "FlowForge_CI_2026!Strong"
       FLOWFORGE_DB_JDBC_URL: "jdbc:sqlserver://localhost:1433;databaseName=FlowForgeETL_Dev;encrypt=true;trustServerCertificate=true"
       FLOWFORGE_DB_USER: sa
@@ -117,8 +117,8 @@ jobs:
               -d FlowForgeETL_Dev -b -i "/tmp/$file_name"
           done
 
-      - name: Build and run all tests
-        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Build and run all tests, including the SQL Server module
+        run: mvn --batch-mode --no-transfer-progress -Psqlserver clean verify
 
   frontend:
     name: Build dashboard (Node 20)
@@ -148,7 +148,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      FLOWFORGE_DB_PROVIDER: postgresql
       FLOWFORGE_DB_JDBC_URL: jdbc:postgresql://localhost:5432/flowforge
       FLOWFORGE_DB_USER: flowforge
       FLOWFORGE_DB_PASSWORD: flowforge-ci
