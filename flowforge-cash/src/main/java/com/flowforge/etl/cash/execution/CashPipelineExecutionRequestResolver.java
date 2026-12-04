@@ -25,7 +25,7 @@ public final class CashPipelineExecutionRequestResolver
     public static final String PIPELINE_ID = "cash-etl";
 
     private static final String DEFAULT_COLUMNS = "accountCode,currency,amount";
-    private static final Set<String> ALLOWED_PARAMETERS =
+    static final Set<String> ALLOWED_PARAMETERS =
             Set.of("input", "backOfficeCode", "outputDirectory", "columns", "sourceFile",
                     "sourceCode", "delimiter", "hasHeader");
 

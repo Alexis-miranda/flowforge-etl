@@ -1,25 +1,50 @@
 package com.flowforge.etl.api;
 
 import com.flowforge.etl.application.outbox.PipelineExecutionRequestOutbox;
+import com.flowforge.etl.application.pipeline.ListPipelines;
+import com.flowforge.etl.application.pipeline.PipelineDescriptor;
+import com.flowforge.etl.application.query.ExecutionQueryRepository;
+import com.flowforge.etl.application.query.GetExecutionStatistics;
+import com.flowforge.etl.application.query.SearchExecutions;
 import com.flowforge.etl.application.request.PipelineExecutionRequestCodec;
+import com.flowforge.etl.application.submission.SubmitExecution;
+import com.flowforge.etl.cash.execution.CashPipelineDescriptor;
 import com.flowforge.etl.cash.infrastructure.postgres.PostgresCashResultsRepository;
 import com.flowforge.etl.cash.results.CashResultsRepository;
 import com.flowforge.etl.core.repository.PipelineExecutionRepository;
+import com.flowforge.etl.infra.postgres.PostgresExecutionQueryRepository;
 import com.flowforge.etl.infra.postgres.PostgresPipelineExecutionRepository;
 import com.flowforge.etl.infra.postgres.PostgresPipelineExecutionRequestOutbox;
 import com.flowforge.etl.infra.rabbitmq.serialization.PipelineExecutionRequestJsonCodec;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import javax.sql.DataSource;
+import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 
 /**
- * Wires the API's adapters on Spring's pooled PostgreSQL data source. Kept out of the
- * application class so that web-slice tests, which have no data source, do not load it.
+ * Wires the API's use cases and their PostgreSQL adapters on Spring's pooled data source.
+ * Kept out of the application class so that web-slice tests, which have no data source,
+ * do not load it.
  */
 @Configuration(proxyBeanMethods = false)
 class ApiPersistenceConfiguration {
+
+    /**
+     * A pipeline this deployment can run. Every {@link PipelineDescriptor} bean is collected
+     * into the catalogue, so adding a pipeline means declaring its descriptor as a bean.
+     */
+    @Bean
+    PipelineDescriptor cashPipeline() {
+        return CashPipelineDescriptor.DESCRIPTOR;
+    }
 
     /** The outbox payload format, shared with the worker that publishes it. */
     @Bean
@@ -39,8 +64,9 @@ class ApiPersistenceConfiguration {
     }
 
     @Bean
-    ExecutionRequestService executionRequestService(PipelineExecutionRequestOutbox outbox) {
-        return new ExecutionRequestService(outbox, Clock.systemUTC());
+    ExecutionQueryRepository executionQueryRepository(
+            DataSource dataSource, PipelineExecutionRequestCodec codec) {
+        return new PostgresExecutionQueryRepository(dataSource, codec);
     }
 
     @Bean
@@ -49,10 +75,60 @@ class ApiPersistenceConfiguration {
     }
 
     @Bean
+    SearchExecutions searchExecutions(ExecutionQueryRepository repository) {
+        return new SearchExecutions(repository);
+    }
+
+    @Bean
+    GetExecutionStatistics executionStatistics(ExecutionQueryRepository repository) {
+        return new GetExecutionStatistics(repository);
+    }
+
+    @Bean
+    ListPipelines listPipelines(List<PipelineDescriptor> descriptors, ExecutionQueryRepository repository) {
+        return new ListPipelines(descriptors, repository);
+    }
+
+    @Bean
+    SubmitExecution submitExecution(
+            PipelineExecutionRequestOutbox outbox, List<PipelineDescriptor> descriptors) {
+        return new SubmitExecution(outbox, descriptors, Clock.systemUTC());
+    }
+
+    @Bean
     ExecutionQueryService executionQueryService(
             PipelineExecutionRepository repository,
             PipelineExecutionRequestOutbox outbox,
             CashResultsRepository cashResults) {
         return new ExecutionQueryService(repository, outbox, cashResults);
+    }
+
+    @Bean
+    CsvUploadService csvUploadService(
+            SubmitExecution submitExecution,
+            SourceRegistryService sourceRegistry,
+            @Value("${flowforge.api.upload-dir}") Path uploadDirectory,
+            @Value("${flowforge.api.output-dir}") Path outputDirectory,
+            @Value("${flowforge.api.back-office-code}") String backOfficeCode) {
+        return new CsvUploadService(
+                submitExecution, sourceRegistry, uploadDirectory, outputDirectory, backOfficeCode);
+    }
+
+    @Bean
+    SystemInfoService systemInfoService(
+            DataSource dataSource,
+            ExecutionQueryRepository repository,
+            ObjectProvider<BuildProperties> buildProperties,
+            @Value("${flowforge.api.back-office-code}") String backOfficeCode) {
+        return new SystemInfoService(
+                dataSource,
+                repository,
+                buildProperties.getIfAvailable(),
+                new SystemInfoService.CsvUploadSettings(CsvUploadService.MAX_UPLOAD_BYTES, backOfficeCode));
+    }
+
+    @Bean
+    UserAdministrationService userAdministrationService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+        return new UserAdministrationService(jdbc, passwordEncoder);
     }
 }

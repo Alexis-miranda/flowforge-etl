@@ -122,20 +122,19 @@ Open the Vite URL (normally `http://localhost:5173`) and sign in with an enabled
 ## API overview
 
 - `GET /api/auth/me` — current authenticated identity and roles.
-- `GET /api/executions` and `GET /api/executions/{id}` — execution history and status.
-- `GET /api/executions/{id}/steps` — step history.
-- `GET /api/executions/{id}/cash-records` and `/rejected-records` — Cash result details.
-- `POST /api/uploads` — authenticated ADMIN CSV upload and enqueue.
-- `POST /api/executions` — authenticated ADMIN execution request.
-- `/api/users` — ADMIN-only user administration.
+- `GET /api/executions` — paged, filterable execution history; `/statistics` for totals and rejection rate.
+- `GET /api/executions/{id}`, `/steps`, `/records?kind=accepted|rejected` — one execution in detail.
+- `POST /api/uploads` — ADMIN CSV upload; queues a Cash execution and returns `202` with its `Location`.
+- `GET /api/pipelines` — available pipelines and their parameters.
+- `GET /api/system/info` — version, database status and outbox backlog.
+- `/api/users` — user administration (ADMIN); any user can change their own password.
 
-See the complete [REST API reference](docs/api-reference.md).
+Errors are returned as RFC 9457 Problem Details. See the complete [REST API reference](docs/api-reference.md).
 
 ## Current limitations
 
 - Cash output delivery targets the local filesystem; SFTP publication is not integrated into the Cash pipeline.
 - API upload writes to the API host filesystem and passes a path to the worker. Separate hosts need a shared mounted volume or a proper object-storage/file-transfer design.
-- The outbox dispatcher is a single-process polling loop; multi-instance atomic claiming is not implemented.
 - Dead-letter inspection/replay and terminal consumer outcome tracking need operational tooling.
 - Dashboard and API are a local-development integration, not a deployed production service.
 - Production observability, health/readiness, metrics, alerting, backup/restore, retention and deployment automation remain incomplete.

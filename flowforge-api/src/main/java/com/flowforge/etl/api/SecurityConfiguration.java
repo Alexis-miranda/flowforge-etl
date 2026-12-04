@@ -31,17 +31,23 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/front/receipts", "/api/front/receipts/**").hasAnyRole("ADMIN", "VIEWER")
-                        .requestMatchers(HttpMethod.POST, "/api/front/receipts").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/executions/**")
-                            .hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/sources").hasAnyRole("ADMIN", "VIEWER")
-                        .requestMatchers(HttpMethod.POST, "/api/sources").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/sources/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/executions", "/api/uploads")
+                        // Read side: both roles.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/executions", "/api/executions/**",
+                                "/api/pipelines", "/api/pipelines/**",
+                                "/api/system/info",
+                                "/api/sources",
+                                "/api/front/receipts", "/api/front/receipts/**")
+                            .hasAnyRole("ADMIN", "VIEWER")
+                        // Write side: ADMIN only.
+                        .requestMatchers(HttpMethod.POST, "/api/uploads", "/api/sources", "/api/front/receipts")
                             .hasRole("ADMIN")
-                        .requestMatchers("/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/sources/**").hasRole("ADMIN")
+                        // Any signed-in user may change their own password; the controller
+                        // rejects a VIEWER changing someone else's.
+                        .requestMatchers(HttpMethod.PUT, "/api/users/*/password").authenticated()
+                        .requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .httpBasic(basic -> basic.realmName("FlowForge"))
                 .build();
@@ -59,7 +65,7 @@ public class SecurityConfiguration {
                 "http://localhost:5173", "http://127.0.0.1:5173",
                 "http://localhost:5174", "http://127.0.0.1:5174",
                 "http://localhost:4173", "http://127.0.0.1:4173"));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-File-Name", "X-Source-Code"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
