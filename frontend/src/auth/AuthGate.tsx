@@ -29,7 +29,7 @@ function LoginScreen() {
 
   return <main className="auth-screen">
     <form className="auth-card" onSubmit={submit}>
-      <div className="auth-brand">flowforge <span>ETL</span></div>
+      <div className="auth-brand"><div className="brand-mark" aria-hidden="true">FF</div>FlowForge<span>Operaciones ETL</span></div>
       <h1>Iniciar sesión</h1>
       <p>Introduce tus credenciales para acceder a FlowForge.</p>
       <label>Usuario<input autoComplete="username" value={username}

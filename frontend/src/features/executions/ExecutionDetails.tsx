@@ -30,7 +30,7 @@ const copy = {
     reason: 'WHAT WENT WRONG?', flow: 'Pipeline flow', loading: 'Loading execution steps…', loadError: 'Could not load execution steps.',
     noSteps: 'No step information is available yet.', unavailable: 'Not available', technical: 'Technical message (original)',
     skipReason: 'WHY WAS THIS SKIPPED?', skippedFallback: 'This stage was not executed because an earlier stage did not complete.', rejectedNodeDescription: 'Rejected rows and their validation reasons are retained in CashRejected.',
-    selectedNode: 'Selected node', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
+    selectedNode: 'Selected node', status: 'Status', nodeDetails: 'Node details', stepId: 'Step ID', startTime: 'Start time', endTime: 'End time',
     succeeded: 'Completed', partialSuccess: 'Partial success', failed: 'Failed', running: 'Running', skipped: 'Skipped', pending: 'Waiting', queued: 'Queued',
     recordsRead: 'Records read', validRecords: 'Valid records', rejectedRecords: 'Rejected records', validPercent: 'Valid', rejectedPercent: 'Rejected',
     validBranch: 'VALID BRANCH', rejectedBranch: 'REJECTED BRANCH', validRoute: 'Continue through prepare, persist and publish', rejectedRoute: 'Saved in CashRejected with row number and rejection reason',
@@ -45,7 +45,7 @@ const copy = {
     reason: '¿QUÉ HA FALLADO?', flow: 'Flujo del pipeline', loading: 'Cargando pasos de ejecución…', loadError: 'No se pudieron cargar los pasos.',
     noSteps: 'Todavía no hay información de pasos.', unavailable: 'No disponible', technical: 'Mensaje técnico (original)',
     skipReason: '¿POR QUÉ SE OMITIÓ?', skippedFallback: 'Esta etapa no se ejecutó porque una etapa anterior no pudo completarse.', rejectedNodeDescription: 'Las filas rechazadas y sus motivos de validación se conservan en CashRejected.',
-    selectedNode: 'Nodo seleccionado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
+    selectedNode: 'Nodo seleccionado', status: 'Estado', nodeDetails: 'Detalles del nodo', stepId: 'ID del paso', startTime: 'Hora de inicio', endTime: 'Hora de finalización',
     succeeded: 'Completado', partialSuccess: 'Éxito parcial', failed: 'Fallido', running: 'En ejecución', skipped: 'Omitido', pending: 'En espera', queued: 'En cola',
     recordsRead: 'Registros leídos', validRecords: 'Registros válidos', rejectedRecords: 'Registros rechazados', validPercent: 'Buenos', rejectedPercent: 'Malos',
     validBranch: 'RAMA VÁLIDA', rejectedBranch: 'RAMA DE RECHAZOS', validRoute: 'Continúan por preparación, persistencia y publicación', rejectedRoute: 'Guardados en CashRejected con número de fila y motivo del rechazo',
@@ -60,7 +60,7 @@ const copy = {
     reason: 'QUE S’EST-IL PASSÉ ?', flow: 'Flux du pipeline', loading: 'Chargement des étapes…', loadError: 'Impossible de charger les étapes.',
     noSteps: 'Aucune information sur les étapes pour le moment.', unavailable: 'Indisponible', technical: 'Message technique (original)',
     skipReason: 'POURQUOI CETTE ÉTAPE A-T-ELLE ÉTÉ IGNORÉE ?', skippedFallback: 'Cette étape n’a pas été exécutée car une étape précédente n’a pas abouti.', rejectedNodeDescription: 'Les lignes rejetées et leurs motifs de validation sont conservés dans CashRejected.',
-    selectedNode: 'Nœud sélectionné', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
+    selectedNode: 'Nœud sélectionné', status: 'État', nodeDetails: 'Détails du nœud', stepId: 'ID de l’étape', startTime: 'Heure de début', endTime: 'Heure de fin',
     succeeded: 'Terminé', partialSuccess: 'Succès partiel', failed: 'Échec', running: 'En cours', skipped: 'Ignoré', pending: 'En attente', queued: 'En file',
     recordsRead: 'Enregistrements lus', validRecords: 'Enregistrements valides', rejectedRecords: 'Enregistrements rejetés', validPercent: 'Valides', rejectedPercent: 'Rejetés',
     validBranch: 'BRANCHE VALIDE', rejectedBranch: 'BRANCHE DES REJETS', validRoute: 'Continuent vers la préparation, la persistance et la publication', rejectedRoute: 'Enregistrés dans CashRejected avec le numéro de ligne et le motif du rejet',
@@ -289,7 +289,7 @@ export function ExecutionDetails({ run, onClose, resultsHref }: ExecutionDetails
         <aside className="flow-inspector">
           <div className="flow-inspector-heading"><span>{words.selectedNode}</span><h3>{selected.node.title[language]}</h3><p>{selected.node.description[language]}</p></div>
           <div className="flow-inspector-row"><small>{words.stepId}</small><b>{selected.node.id}</b></div>
-          <div className="flow-inspector-row"><small>{t('status')}</small><b>{statusLabel(selected.status, language)}</b></div>
+          <div className="flow-inspector-row"><small>{words.status}</small><b>{statusLabel(selected.status, language)}</b></div>
           <div className="flow-inspector-row"><small>{words.startTime}</small><b>{formatStepDate(selected.persisted?.startedAt) || words.unavailable}</b></div>
           <div className="flow-inspector-row"><small>{words.endTime}</small><b>{formatStepDate(selected.persisted?.finishedAt) || words.unavailable}</b></div>
           {stepsState === 'loading' && <p className="flow-inspector-note">{words.loading}</p>}

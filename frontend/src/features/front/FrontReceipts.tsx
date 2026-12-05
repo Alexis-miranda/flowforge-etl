@@ -184,7 +184,7 @@ export function FrontReceipts({ language, canReceive }: Props) {
             <div className="front-receipt-metrics">
               <span><b>{receipt.recordCount}</b> {t.count}</span>
               <span className="front-metric-good">{receipt.acceptedCount} {t.valid}</span>
-              <span className="front-metric-bad">{receipt.rejectedCount} {t.invalid}</span>
+              <span className={receipt.rejectedCount > 0 ? 'front-metric-bad' : 'front-metric-good'}>{receipt.rejectedCount} {t.invalid}</span>
               <span className="front-receipt-date">{dateLabel(receipt.receivedAt, language)}</span>
             </div>
             <div className="front-receipt-meta">

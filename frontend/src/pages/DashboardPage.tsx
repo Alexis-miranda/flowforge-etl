@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../app/AppProvider';
-import { formatDateTime, pick } from '../app/i18n';
+import { formatDateTime, locale, pick } from '../app/i18n';
 import { executionsApi, systemApi } from '../api/endpoints';
 import { useApiResource } from '../hooks/useApiResource';
 import { ExecutionsTable } from '../features/executions/ExecutionsTable';
@@ -41,7 +41,7 @@ export function DashboardPage() {
       <div className="execution-overview-card success"><small>{words.succeeded}</small><b>{stats ? count('SUCCEEDED') : '—'}</b></div>
       <div className="execution-overview-card partial"><small>{words.partial}</small><b>{stats ? count('PARTIAL_SUCCESS') : '—'}</b></div>
       <div className="execution-overview-card failed"><small>{words.failed}</small><b>{stats ? count('FAILED') : '—'}</b></div>
-      <div className="execution-overview-card"><small>{words.records}</small><b>{stats ? stats.totalRecords : '—'}</b></div>
+      <div className="execution-overview-card"><small>{words.records}</small><b>{stats ? stats.totalRecords.toLocaleString(locale(language)) : '—'}</b></div>
       <div className="execution-overview-card"><small>{words.rejection}</small><b>{stats ? `${(stats.rejectionRate * 100).toFixed(1)}%` : '—'}</b></div>
     </section>
     <section className="panel backlog-panel" aria-label={words.backlog}>

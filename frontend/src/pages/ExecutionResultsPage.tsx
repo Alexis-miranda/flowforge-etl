@@ -70,11 +70,11 @@ export function ExecutionResultsPage() {
       {current.loading ? <Loading/> : current.error ? <LoadError error={current.error} onRetry={current.reload}/> :
         rows.length === 0 ? <div className="empty">{kind === 'accepted' ? words.noAccepted : words.noRejected}</div> :
           <div className="table-wrap"><table><thead><tr>
-            <th>{words.row}</th><th>{words.account}</th><th>{words.adjustment}</th><th>{words.currency}</th><th>{words.amount}</th>
+            <th className="num">{words.row}</th><th>{words.account}</th><th>{words.adjustment}</th><th>{words.currency}</th><th className="num">{words.amount}</th>
             {kind === 'rejected' && <th>{words.reason}</th>}<th>{words.raw}</th>
           </tr></thead><tbody>{rows.map(record => <tr key={record.sourceRowNumber}>
-            <td>{record.sourceRowNumber}</td><td>{record.accountCode || '—'}</td><td>{record.adjustmentId || '—'}</td>
-            <td>{record.currency || '—'}</td><td>{record.amount || '—'}</td>
+            <td className="num">{record.sourceRowNumber}</td><td>{record.accountCode || '—'}</td><td>{record.adjustmentId || '—'}</td>
+            <td>{record.currency || '—'}</td><td className="num">{record.amount || '—'}</td>
             {kind === 'rejected' && <td className="reason-cell" title={record.rejectionReason ?? ''}>{record.rejectionReason ? translateReason(record.rejectionReason, language) : '—'}</td>}
             <td><code className="raw-row">{record.rawRecord || '—'}</code></td>
           </tr>)}</tbody></table></div>}
