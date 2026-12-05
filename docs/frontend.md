@@ -21,6 +21,12 @@ frontend/src
 └── test/                Vitest setup, fetch mock and fixtures
 ```
 
+## Styling
+
+All colours, radii and fonts are CSS custom properties defined once per theme at the top of `src/styles.css` (`:root` for dark, `:root[data-theme="light"]` for light). Components use only those tokens, so a theme change is a change to the token block, not a search through the stylesheet.
+
+The palette is intentionally restrained, in the style of back-office banking tools: neutral surfaces, a navy sidebar, one blue accent for actions and focus, and muted semantic colours (`--ok`, `--warn`, `--err`, `--info`) used only for state. Numeric table columns are right-aligned with tabular figures (`th.num`/`td.num`). The execution detail dialog has its own stylesheet, `features/executions/ExecutionFlow.css`, built on the same tokens.
+
 ## Routes
 
 | URL | View | API calls |

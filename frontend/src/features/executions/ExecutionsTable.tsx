@@ -32,7 +32,11 @@ export function ExecutionsTable({ runs, onSelectRun, selectedRunId = null, title
     { value: 'All runs', label: t('allRuns') },
     ...statusFilters.map(status => ({ value: status as ExecutionFilter, label: label(status) })),
   ];
-  const percentage = (value?: number, total?: number) => total && total > 0 && value !== undefined ? `${Math.round((value / total) * 1000) / 10}%` : '—';
+  const pickText = (en: string, es: string, fr: string) => language === 'es' ? es : language === 'fr' ? fr : en;
+  const finished = (run: Run) => run.totalRecords !== undefined && ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status);
+  const rejectionRate = (run: Run) => run.totalRecords && run.totalRecords > 0
+    ? `${(((run.rejectedRecords ?? 0) / run.totalRecords) * 100).toFixed(1)}%` : '—';
+  const count = (value: number | undefined) => (value ?? 0).toLocaleString(language === 'es' ? 'es-ES' : language === 'fr' ? 'fr-FR' : 'en-GB');
   return <section className="panel runs-panel">
     <div className="panel-head"><div><h2>{title ?? t('recentExecutions')}</h2><p>{subtitle ?? (language === 'es' ? 'Estado consultado directamente desde la API.' : language === 'fr' ? 'État récupéré directement depuis l’API.' : 'Execution state retrieved directly from the API.')}</p></div></div>
     {toolbar && <div className="run-toolbar">
@@ -40,9 +44,29 @@ export function ExecutionsTable({ runs, onSelectRun, selectedRunId = null, title
       <div className="search"><Search size={15}/><input aria-label={t('searchExecutions')} value={toolbar.query} onChange={e => toolbar.onQueryChange(e.target.value)} placeholder={t('searchExecutions')}/></div>
     </div>}
     <div className="table-wrap"><table><thead><tr>
-      <th>{t('execution')}</th><th>{language === 'es' ? 'ARCHIVO' : language === 'fr' ? 'FICHIER' : 'FILE'}</th><th>{t('pipeline')}</th><th>{language === 'es' ? 'FECHA' : language === 'fr' ? 'DATE' : 'DATE'}</th><th>{language === 'es' ? 'REGISTROS' : language === 'fr' ? 'ENREGISTREMENTS' : 'RECORDS'}</th><th>{t('status')}</th>
-    </tr></thead><tbody>{runs.map(run => <tr key={run.id} onClick={() => onSelectRun(run)} onKeyDown={event => { if (event.key === 'Enter') onSelectRun(run); }} tabIndex={0} className={selectedRunId === run.id ? 'selected-row' : ''}>
-      <td><b className="run-id">{run.id}</b></td><td><span className="file-cell">{run.sourceFile || '—'}</span></td><td>{run.pipeline}</td><td>{run.startedAt ? run.startedAt : run.requestedAt}</td><td><div className="run-record-metrics">{run.totalRecords !== undefined && ['Succeeded', 'PartialSuccess', 'Failed'].includes(run.status) ? <><div className="run-record-counts"><span className="good">{run.validRecords ?? 0} {language === 'es' ? 'buenos' : language === 'fr' ? 'valides' : 'valid'}</span><span className="bad">{run.rejectedRecords ?? 0} {language === 'es' ? 'malos' : language === 'fr' ? 'rejetés' : 'rejected'}</span></div><div className="run-record-bar" role="img" aria-label={`${percentage(run.validRecords, run.totalRecords)} valid, ${percentage(run.rejectedRecords, run.totalRecords)} rejected`}><span className="good-fill" style={{ width: `${run.totalRecords > 0 ? ((run.validRecords ?? 0) / run.totalRecords) * 100 : 0}%` }}/><span className="bad-fill" style={{ width: `${run.totalRecords > 0 ? ((run.rejectedRecords ?? 0) / run.totalRecords) * 100 : 0}%` }}/></div><small>{run.totalRecords} {language === 'es' ? 'total' : language === 'fr' ? 'au total' : 'total'} · {percentage(run.validRecords, run.totalRecords)} / {percentage(run.rejectedRecords, run.totalRecords)}</small></> : <span className="run-record-pending">—</span>}</div></td><td><Status status={run.status}/></td>
-    </tr>)}</tbody></table>{runs.length === 0 && <div className="empty">{emptyMessage ?? t('noExecutions')}</div>}</div>
+      <th>{t('execution')}</th>
+      <th>{pickText('File', 'Archivo', 'Fichier')}</th>
+      <th>{t('pipeline')}</th>
+      <th>{pickText('Date', 'Fecha', 'Date')}</th>
+      <th className="num">{pickText('Records', 'Registros', 'Enregistrements')}</th>
+      <th className="num">{pickText('Accepted', 'Aceptados', 'Acceptés')}</th>
+      <th className="num">{pickText('Rejected', 'Rechazados', 'Rejetés')}</th>
+      <th className="num">{pickText('Rejection', 'Rechazo', 'Rejet')}</th>
+      <th>{t('status')}</th>
+    </tr></thead><tbody>{runs.map(run => {
+      const done = finished(run);
+      return <tr key={run.id} onClick={() => onSelectRun(run)} onKeyDown={event => { if (event.key === 'Enter') onSelectRun(run); }} tabIndex={0} className={selectedRunId === run.id ? 'selected-row' : ''}>
+        {/* The short reference keeps the table scannable; the full id stays in the tooltip and the detail view. */}
+        <td><span className="run-id" title={run.id}>{run.id.slice(0, 8)}</span></td>
+        <td><span className="file-cell">{run.sourceFile || '—'}</span></td>
+        <td>{run.pipeline}</td>
+        <td>{run.startedAt ? run.startedAt : run.requestedAt}</td>
+        <td className="num">{done ? count(run.totalRecords) : <span className="cell-muted">—</span>}</td>
+        <td className="num">{done ? count(run.validRecords) : <span className="cell-muted">—</span>}</td>
+        <td className={`num ${done && (run.rejectedRecords ?? 0) > 0 ? 'cell-err' : ''}`}>{done ? count(run.rejectedRecords) : <span className="cell-muted">—</span>}</td>
+        <td className="num">{done ? rejectionRate(run) : <span className="cell-muted">—</span>}</td>
+        <td><Status status={run.status}/></td>
+      </tr>;
+    })}</tbody></table>{runs.length === 0 && <div className="empty">{emptyMessage ?? t('noExecutions')}</div>}</div>
   </section>;
 }
