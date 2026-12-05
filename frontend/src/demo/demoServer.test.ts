@@ -5,6 +5,9 @@ import { rejectionReason, validateCashCsv } from './cashRules';
 import { handleDemoRequest, resetDemoServer } from './demoServer';
 import { SAMPLE_FILES } from './sampleFiles';
 
+// Node's setImmediate (not in the DOM typings), left unfaked by the fake-timer setup below.
+const realImmediate = (globalThis as unknown as { setImmediate: (callback: () => void) => void }).setImmediate;
+
 async function call<T>(path: string, options: Parameters<typeof handleDemoRequest>[1] = {}): Promise<T> {
   // The simulator waits on timers (latency) and on real promises (SHA-256): keep advancing
   // the fake clock until the request settles.
@@ -14,7 +17,7 @@ async function call<T>(path: string, options: Parameters<typeof handleDemoReques
   const deadline = performance.now() + 4000;
   while (!settled && performance.now() < deadline) {
     await vi.advanceTimersByTimeAsync(50);
-    await new Promise(resolve => setImmediate(resolve)); // real tick: lets crypto.subtle finish
+    await new Promise<void>(resolve => realImmediate(resolve)); // real tick: lets crypto.subtle finish
   }
   return await pending as T;
 }
