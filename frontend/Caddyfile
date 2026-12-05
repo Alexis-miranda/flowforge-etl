@@ -1,0 +1,54 @@
+# Edge server of the Docker deployment: serves the built dashboard and proxies /api to the
+# Spring Boot API.
+#
+# SITE_ADDRESS
+#   ":80" (default)        plain HTTP, for local runs.
+#   "demo.example.com"     Caddy obtains and renews a Let's Encrypt certificate itself and
+#                          redirects HTTP to HTTPS. The DNS record must point at this host
+#                          and ports 80 and 443 must be open.
+{
+	admin off
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Second line of defence for the upload size; the API enforces its own limit too.
+	request_body /api/uploads* {
+		max_size {$MAX_UPLOAD_SIZE:1MB}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080 {
+			# The API answers 401 with "WWW-Authenticate: Basic". On a same-origin request
+			# that makes the browser open its own login pop-up; the dashboard has its own
+			# login form, so the header is dropped here.
+			header_down -WWW-Authenticate
+		}
+	}
+
+	# The health endpoint is for the containers, not for the internet.
+	handle /actuator/* {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+		# Client-side routes such as /executions/<id> fall back to the SPA entry point.
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

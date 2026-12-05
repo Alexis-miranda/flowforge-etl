@@ -1,0 +1,14 @@
+# Keep the backend build context small and free of local state.
+.git
+.github
+.idea
+.vscode
+**/target
+**/node_modules
+frontend
+docs
+deploy
+data
+*.log
+.env
+.env.*

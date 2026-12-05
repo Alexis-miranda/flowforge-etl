@@ -190,3 +190,21 @@ jobs:
 
       - name: Build and run all tests against PostgreSQL
         run: mvn --batch-mode --no-transfer-progress clean verify
+
+  docker:
+    # Builds the deployment images exactly as deploy/docker-compose.yml does, so a broken
+    # Dockerfile is caught before a deploy. Nothing is pushed.
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate the compose file
+        working-directory: deploy
+        run: cp .env.example .env && docker compose config --quiet
+
+      - name: Build API, worker and dashboard images
+        working-directory: deploy
+        run: docker compose build api worker web

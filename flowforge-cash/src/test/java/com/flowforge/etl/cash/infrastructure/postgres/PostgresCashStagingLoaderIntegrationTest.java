@@ -114,6 +114,68 @@ class PostgresCashStagingLoaderIntegrationTest {
         }
     }
 
+    @Test
+    void shouldRejectIdenticalContentLoadedUnderAnotherName() throws Exception {
+        Assumptions.assumeTrue(PostgresTestDatabase.isAvailable(),
+                "PostgreSQL integration skipped: configure FLOWFORGE_DB_* variables");
+
+        String testId = UUID.randomUUID().toString();
+        String firstName = "hash-first-" + testId + ".csv";
+        String secondName = "hash-second-" + testId + ".csv";
+        String hash = com.flowforge.etl.cash.execution.CashInputFingerprint.sha256Hex(
+                testId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        PostgresCashStagingLoader loader =
+                new PostgresCashStagingLoader(PostgresTestDatabase.dataSource());
+
+        try {
+            loader.execute(loadStep(firstName, hash), contextWithOneRecord(testId));
+
+            var duplicate = org.junit.jupiter.api.Assertions.assertThrows(
+                    com.flowforge.etl.core.execution.StepExecutionFailureException.class,
+                    () -> loader.execute(loadStep(secondName, hash), contextWithOneRecord(testId)));
+            assertEquals(com.flowforge.etl.core.execution.FailureClassification
+                    .REQUIRES_HUMAN_INTERVENTION, duplicate.failureClassification());
+
+            // The rejected load rolled back completely: nothing was staged under its name.
+            try (Connection connection = PostgresTestDatabase.openConnection();
+                 PreparedStatement statement = connection.prepareStatement(
+                         "SELECT COUNT(*) FROM public.CashStaging WHERE SourceFile = ?")) {
+                statement.setString(1, secondName);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    resultSet.next();
+                    assertEquals(0, resultSet.getInt(1));
+                }
+            }
+        } finally {
+            try (Connection connection = PostgresTestDatabase.openConnection()) {
+                for (String name : List.of(firstName, secondName)) {
+                    deleteBySource(connection, "public.T_MASTER_CASH", name);
+                    deleteBySource(connection, "public.CashStaging", name);
+                    deleteBySource(connection, "public.CashLoadControl", name);
+                }
+            }
+        }
+    }
+
+    private static PipelineStep loadStep(String sourceFile, String contentSha256) {
+        return new PipelineStep("persist-cash", "Persist", StepType.LOAD, 1,
+                new StepConfiguration(Map.of(
+                        "connector", "database",
+                        "inputKey", "cashRecords",
+                        "sourceFile", sourceFile,
+                        "contentSha256", contentSha256)));
+    }
+
+    private static PipelineExecutionContext contextWithOneRecord(String testId) {
+        PipelineExecutionContext context = new PipelineExecutionContext();
+        context.put("cashRecords", List.of(Map.of(
+                "accountCode", "HASH-" + testId.substring(0, 8),
+                "adjustmentId", "ADJ-HASH",
+                "currency", "EUR",
+                "amount", "1.00")));
+        return context;
+    }
+
     private void deleteBySource(
             Connection connection,
             String table,

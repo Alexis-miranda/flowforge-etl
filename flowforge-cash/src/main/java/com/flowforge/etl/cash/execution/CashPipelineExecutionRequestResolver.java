@@ -7,6 +7,8 @@ import com.flowforge.etl.application.processing.PipelineExecutionRequestPipeline
 import com.flowforge.etl.application.processing.PipelineExecutionRequestPipelineResolver;
 import com.flowforge.etl.application.request.PipelineExecutionRequest;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -17,6 +19,14 @@ import java.util.Set;
  *
  * <p>The supplied executor must use the same durable execution repository as
  * the lease-protected request handler.</p>
+ *
+ * <p>A request message carries file system paths. Whoever can write a message (the API,
+ * or anyone with access to the outbox table or the queue) must not be able to make the
+ * worker read or write anywhere it likes, so a resolver built with allowed roots rejects an
+ * input outside the upload root and an output directory outside the output root.</p>
+ *
+ * <p>The resolver also fingerprints the input with SHA-256. The persist step records that
+ * hash in load control, so an identical file is detected as a duplicate whatever its name.</p>
  */
 public final class CashPipelineExecutionRequestResolver
         implements PipelineExecutionRequestPipelineResolver {
@@ -30,12 +40,36 @@ public final class CashPipelineExecutionRequestResolver
                     "sourceCode", "delimiter", "hasHeader");
 
     private final PipelineExecutor executor;
+    private final Path allowedInputRoot;
+    private final Path allowedOutputRoot;
 
+    /** A resolver that accepts any path; for tests and trusted in-process callers only. */
     public CashPipelineExecutionRequestResolver(PipelineExecutor executor) {
+        this(executor, null, null, false);
+    }
+
+    /**
+     * A resolver that only accepts an input file under {@code allowedInputRoot} and an
+     * output directory under {@code allowedOutputRoot}. Symbolic links are resolved before
+     * the input is checked, so a link inside the root cannot point outside it.
+     */
+    public CashPipelineExecutionRequestResolver(
+            PipelineExecutor executor, Path allowedInputRoot, Path allowedOutputRoot) {
+        this(executor, allowedInputRoot, allowedOutputRoot, true);
+    }
+
+    private CashPipelineExecutionRequestResolver(
+            PipelineExecutor executor, Path allowedInputRoot, Path allowedOutputRoot,
+            boolean restricted) {
         if (executor == null) {
             throw new IllegalArgumentException("Pipeline executor must not be null");
         }
+        if (restricted && (allowedInputRoot == null || allowedOutputRoot == null)) {
+            throw new IllegalArgumentException("Allowed input and output roots must not be null");
+        }
         this.executor = executor;
+        this.allowedInputRoot = restricted ? allowedInputRoot.toAbsolutePath().normalize() : null;
+        this.allowedOutputRoot = restricted ? allowedOutputRoot.toAbsolutePath().normalize() : null;
     }
 
     @Override
@@ -67,9 +101,23 @@ public final class CashPipelineExecutionRequestResolver
         String delimiter = request.parameters().getOrDefault("delimiter", ",");
         String hasHeaderValue = request.parameters().getOrDefault("hasHeader", "true");
 
+        if (allowedInputRoot != null && !input.startsWith(allowedInputRoot)) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    "Cash input file is outside the allowed upload directory");
+        }
+        if (allowedOutputRoot != null && !outputDirectory.startsWith(allowedOutputRoot)) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    "Cash output directory is outside the allowed output directory");
+        }
         if (!Files.isRegularFile(input) || !Files.isReadable(input)) {
             throw new NonRetryablePipelineExecutionRequestException(
                     "Cash input file does not exist or is not readable: " + input);
+        }
+        if (allowedInputRoot != null) {
+            requireRealPathWithin(input, allowedInputRoot, "Cash input file");
+        }
+        if (allowedOutputRoot != null && Files.exists(outputDirectory)) {
+            requireRealPathWithin(outputDirectory, allowedOutputRoot, "Cash output directory");
         }
         if (!backOfficeCode.matches("[A-Za-z0-9_-]+")) {
             throw new NonRetryablePipelineExecutionRequestException(
@@ -97,10 +145,31 @@ public final class CashPipelineExecutionRequestResolver
                     "sourceFile must contain 1 to 260 characters.");
         }
 
+        String contentSha256;
+        try {
+            contentSha256 = CashInputFingerprint.sha256Hex(input);
+        } catch (IOException exception) {
+            // The file passed the readability check a moment ago: treat this as transient.
+            throw new UncheckedIOException("Could not fingerprint the Cash input file", exception);
+        }
+
         PipelineDefinition definition = CashPipelineDefinitionFactory.create(
                 PIPELINE_ID, input, backOfficeCode, outputDirectory, columns, sourceFile,
-                delimiter, Boolean.parseBoolean(hasHeaderValue));
+                delimiter, Boolean.parseBoolean(hasHeaderValue), contentSha256);
         return new PipelineExecutionRequestPipeline(definition, executor);
+    }
+
+    private static void requireRealPathWithin(Path path, Path root, String description) {
+        try {
+            Path realRoot = Files.exists(root) ? root.toRealPath() : root;
+            if (!path.toRealPath().startsWith(realRoot)) {
+                throw new NonRetryablePipelineExecutionRequestException(
+                        description + " resolves outside its allowed directory");
+            }
+        } catch (IOException exception) {
+            throw new NonRetryablePipelineExecutionRequestException(
+                    description + " could not be resolved", exception);
+        }
     }
 
     private static Path requiredPath(PipelineExecutionRequest request, String key) {

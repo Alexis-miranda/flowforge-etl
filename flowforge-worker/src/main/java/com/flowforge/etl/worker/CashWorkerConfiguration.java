@@ -93,7 +93,8 @@ class CashWorkerConfiguration {
             ScheduledExecutorService leaseRenewalScheduler,
             WorkerProperties properties) {
         return new LeaseProtectedPipelineExecutionRequestHandler(
-                new CashPipelineExecutionRequestResolver(cashPipelineExecutor),
+                new CashPipelineExecutionRequestResolver(
+                        cashPipelineExecutor, properties.uploadDir(), properties.outputDir()),
                 leaseRepository,
                 executionRepository,
                 properties.id(),

@@ -56,10 +56,15 @@ public class PostgresCashStagingLoader implements StepExecutor {
         String sourceFile = required(step, "sourceFile");
         String rawInputKey = step.configuration().get("rawInputKey");
         String backOfficeCode = step.configuration().get("backOfficeCode");
+        String contentSha256 = step.configuration().get("contentSha256");
 
         if (sourceFile.length() > 260) {
             throw new IllegalArgumentException(
                     "sourceFile must not exceed 260 characters");
+        }
+        if (contentSha256 != null && !contentSha256.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException(
+                    "contentSha256 must be a lowercase SHA-256 hash");
         }
 
         List<?> validRows = getRows(context, inputKey);
@@ -73,8 +78,8 @@ public class PostgresCashStagingLoader implements StepExecutor {
                 : getRows(context, rawInputKey);
 
         String registerLoadSql = """
-                INSERT INTO public.CashLoadControl (SourceFile)
-                VALUES (?)
+                INSERT INTO public.CashLoadControl (SourceFile, ContentSha256)
+                VALUES (?, ?)
                 """;
 
         String insertCashSql = """
@@ -105,10 +110,16 @@ public class PostgresCashStagingLoader implements StepExecutor {
             connection.setAutoCommit(false);
 
             try {
-                // Register first; the unique constraint prevents duplicate loads.
+                // Register first; the unique constraints on the file identifier and on
+                // the content hash prevent duplicate loads.
                 try (PreparedStatement statement =
                              connection.prepareStatement(registerLoadSql)) {
                     statement.setString(1, sourceFile);
+                    if (contentSha256 == null) {
+                        statement.setNull(2, Types.CHAR);
+                    } else {
+                        statement.setString(2, contentSha256);
+                    }
                     statement.executeUpdate();
                 }
 
@@ -199,7 +210,8 @@ public class PostgresCashStagingLoader implements StepExecutor {
                         && isUniqueViolation(sqlException)) {
                     throw new StepExecutionFailureException(
                             FailureClassification.REQUIRES_HUMAN_INTERVENTION,
-                            "Cash file has already been loaded: " + sourceFile,
+                            "Cash file has already been loaded (same identifier or identical content): "
+                                    + sourceFile,
                             exception);
                 }
 
