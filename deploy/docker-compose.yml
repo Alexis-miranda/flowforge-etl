@@ -61,6 +61,7 @@ services:
       FLOWFORGE_DEMO_PASSWORD: ${FLOWFORGE_DEMO_PASSWORD:-}
       FLOWFORGE_MAX_UPLOAD_BYTES: ${FLOWFORGE_MAX_UPLOAD_BYTES:-1048576}
       FLOWFORGE_BACK_OFFICE_CODE: ${FLOWFORGE_BACK_OFFICE_CODE:-BNYM}
+      JAVA_OPTS: ${FLOWFORGE_API_JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError}
     volumes:
       - flowforge-files:/data
     depends_on:
@@ -77,6 +78,7 @@ services:
     environment:
       <<: *database-env
       FLOWFORGE_RABBITMQ_URI: amqp://${RABBITMQ_USER:-flowforge}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      JAVA_OPTS: ${FLOWFORGE_WORKER_JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError}
     volumes:
       - flowforge-files:/data   # same paths as the API: it reads uploads, writes outputs
     depends_on:
