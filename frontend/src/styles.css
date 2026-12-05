@@ -485,3 +485,18 @@ footer a { color: var(--accent); }
   .front-receipt-meta, .front-detail-panel { grid-template-columns: 1fr; }
   .front-receive-form { flex-wrap: wrap; }
 }
+
+/* Public demo build only (VITE_DEMO_MODE): discreet badge in the bottom-right corner. */
+.demo-banner {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1000;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--border, rgba(127, 127, 127, .35));
+  background: var(--surface, rgba(20, 24, 30, .92)); color: var(--text, inherit);
+  font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+}
+.demo-banner a { color: inherit; opacity: .75; text-decoration: underline; }
+.demo-banner a:hover, .demo-banner a:focus-visible { opacity: 1; }
+.demo-banner-dot { width: 8px; height: 8px; border-radius: 50%; background: #f5a524; }
+.demo-login-hint { margin: 0; font-size: 13px; opacity: .85; }
+@media (max-width: 640px) { .demo-banner { left: 16px; right: auto; bottom: 12px; } }

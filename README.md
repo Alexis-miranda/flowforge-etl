@@ -29,6 +29,10 @@ This repository currently represents a **first functional Cash MVP / vertical sl
 - ADMIN and VIEWER roles, PostgreSQL-backed users, BCrypt password hashes, and an ADMIN user-management API.
 - React + TypeScript dashboard with a URL per view (overview, pipelines, executions, execution detail, results and errors, history with filters, users, sources, FRONT receipts, settings), CSV upload, ADMIN-only user/source management, and Vitest tests. See [docs/frontend.md](docs/frontend.md).
 
+## Online demo
+
+A frontend-only demo with simulated data (no backend, everything runs in the browser) is published on GitHub Pages by `.github/workflows/demo-pages.yml`: see [docs/deployment/demo-github-pages.md](docs/deployment/demo-github-pages.md) (Spanish). The full stack runs with Docker, below.
+
 ## Run it with Docker
 
 ```bash

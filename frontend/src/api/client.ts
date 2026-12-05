@@ -5,6 +5,8 @@
  * Authorization header, and nothing is written to localStorage, so a page reload
  * signs the user out (the same behaviour as before, now in one place).
  */
+import { DEMO_MODE } from '../demo/demoMode';
+
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 
 let authorization: string | null = null;
@@ -58,6 +60,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.json !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.json);
+  }
+
+  if (DEMO_MODE) {
+    // Public demo build: no backend, an in-browser simulation answers instead. The dynamic
+    // import keeps the simulator in its own chunk, and a normal build drops this branch.
+    const { handleDemoRequest } = await import('../demo/demoServer');
+    return await handleDemoRequest(path, { ...options, headers }) as T;
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
