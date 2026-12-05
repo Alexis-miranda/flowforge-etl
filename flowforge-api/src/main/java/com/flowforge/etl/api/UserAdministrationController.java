@@ -1,5 +1,6 @@
 package com.flowforge.etl.api;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,9 +25,13 @@ import java.util.List;
 public class UserAdministrationController {
 
     private final UserAdministrationService users;
+    private final String demoUsername;
 
-    public UserAdministrationController(UserAdministrationService users) {
+    public UserAdministrationController(
+            UserAdministrationService users,
+            @Value("${flowforge.demo.username:}") String demoUsername) {
         this.users = users;
+        this.demoUsername = demoUsername == null ? "" : demoUsername.trim();
     }
 
     @GetMapping
@@ -66,6 +71,12 @@ public class UserAdministrationController {
         if (!admin && !authentication.getName().equals(username)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only an ADMIN can change another user's password");
+        }
+        // The public demo account is shared by every visitor: one of them must not be able
+        // to lock the others out by changing its password.
+        if (!admin && !demoUsername.isEmpty() && demoUsername.equals(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "The shared demo account cannot change its password");
         }
         users.changePassword(username, request.password());
     }

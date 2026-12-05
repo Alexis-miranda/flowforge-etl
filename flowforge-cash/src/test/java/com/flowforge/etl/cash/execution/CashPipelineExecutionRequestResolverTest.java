@@ -128,6 +128,90 @@ class CashPipelineExecutionRequestResolverTest {
                         "outputDirectory", tempDir.resolve("out").toString()))));
     }
 
+    @Test
+    void shouldRecordTheInputContentHashForDuplicateDetection() throws Exception {
+        Path input = Files.writeString(tempDir.resolve("cash.csv"), "same bytes\n");
+        var resolved = new CashPipelineExecutionRequestResolver(executor).resolve(
+                request("cash", Map.of(
+                        "input", input.toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("out").toString())));
+
+        assertEquals(CashInputFingerprint.sha256Hex("same bytes\n".getBytes()),
+                resolved.definition().steps().get(3).configuration().get("contentSha256"));
+    }
+
+    @Test
+    void restrictedResolverAcceptsPathsInsideTheAllowedDirectories() throws Exception {
+        Path uploads = Files.createDirectories(tempDir.resolve("uploads"));
+        Path output = tempDir.resolve("output");
+        Path input = Files.writeString(uploads.resolve("cash.csv"), "header\n");
+        var resolver = new CashPipelineExecutionRequestResolver(executor, uploads, output);
+
+        var resolved = resolver.resolve(request("cash", Map.of(
+                "input", input.toString(),
+                "backOfficeCode", "BNYM",
+                "outputDirectory", output.toString())));
+
+        assertEquals(output.toAbsolutePath().normalize().toString(),
+                resolved.definition().steps().get(2).configuration().get("outputDirectory"));
+    }
+
+    @Test
+    void restrictedResolverRejectsAnInputOutsideTheUploadDirectory() throws Exception {
+        Path uploads = Files.createDirectories(tempDir.resolve("uploads"));
+        Path outside = Files.writeString(tempDir.resolve("secret.csv"), "header\n");
+        var resolver = new CashPipelineExecutionRequestResolver(
+                executor, uploads, tempDir.resolve("output"));
+
+        assertThrows(NonRetryablePipelineExecutionRequestException.class,
+                () -> resolver.resolve(request("cash", Map.of(
+                        "input", outside.toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("output").toString()))));
+        // A traversal that starts inside the root is normalised before the check.
+        assertThrows(NonRetryablePipelineExecutionRequestException.class,
+                () -> resolver.resolve(request("cash", Map.of(
+                        "input", uploads.resolve("../secret.csv").toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("output").toString()))));
+    }
+
+    @Test
+    void restrictedResolverRejectsASymlinkThatLeavesTheUploadDirectory() throws Exception {
+        Path uploads = Files.createDirectories(tempDir.resolve("uploads"));
+        Path outside = Files.writeString(tempDir.resolve("secret.csv"), "header\n");
+        Path link;
+        try {
+            link = Files.createSymbolicLink(uploads.resolve("link.csv"), outside);
+        } catch (UnsupportedOperationException | java.io.IOException noSymlinks) {
+            org.junit.jupiter.api.Assumptions.abort("Symbolic links are not supported here");
+            return;
+        }
+        var resolver = new CashPipelineExecutionRequestResolver(
+                executor, uploads, tempDir.resolve("output"));
+
+        assertThrows(NonRetryablePipelineExecutionRequestException.class,
+                () -> resolver.resolve(request("cash", Map.of(
+                        "input", link.toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("output").toString()))));
+    }
+
+    @Test
+    void restrictedResolverRejectsAnOutputOutsideTheOutputDirectory() throws Exception {
+        Path uploads = Files.createDirectories(tempDir.resolve("uploads"));
+        Path input = Files.writeString(uploads.resolve("cash.csv"), "header\n");
+        var resolver = new CashPipelineExecutionRequestResolver(
+                executor, uploads, tempDir.resolve("output"));
+
+        assertThrows(NonRetryablePipelineExecutionRequestException.class,
+                () -> resolver.resolve(request("cash", Map.of(
+                        "input", input.toString(),
+                        "backOfficeCode", "BNYM",
+                        "outputDirectory", tempDir.resolve("elsewhere").toString()))));
+    }
+
     private static PipelineExecutionRequest request(
             String pipelineType, Map<String, String> parameters) {
         return new PipelineExecutionRequest(

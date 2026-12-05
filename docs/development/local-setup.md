@@ -36,6 +36,9 @@ Optional common variables:
 | `FLOWFORGE_UPLOAD_DIR` | `data/uploads` |
 | `FLOWFORGE_OUTPUT_DIR` | `data/output` |
 | `FLOWFORGE_BACK_OFFICE_CODE` | `BNYM` |
+| `FLOWFORGE_MAX_UPLOAD_BYTES` | `26214400` (25 MiB, also the maximum) |
+| `FLOWFORGE_CORS_ALLOWED_ORIGINS` | the Vite dev/preview origins on ports 5173, 5174 and 4173 |
+| `FLOWFORGE_DEMO_USERNAME` / `FLOWFORGE_DEMO_PASSWORD` | unset (no shared read-only demo account) |
 
 For the first API startup only, if no ADMIN exists in the database, set:
 
@@ -107,7 +110,19 @@ java -jar flowforge-worker/target/flowforge-worker-0.1.0-SNAPSHOT.jar
 
 The worker is a Spring Boot process without a web server. It consumes execution requests from RabbitMQ and also runs the outbox dispatcher, which publishes the requests the API records in PostgreSQL. Several workers can run at once: the outbox claim and the execution leases keep them from publishing or running the same request twice. Set `FLOWFORGE_DISPATCHER_ENABLED=false` on a worker that should only consume.
 
-The API and the worker must use the same database and have access to the same input/output filesystem paths. The default queue is `flowforge.pipeline.requests`.
+The API and the worker must use the same database and have access to the same input/output filesystem paths. The worker reads `FLOWFORGE_UPLOAD_DIR` and `FLOWFORGE_OUTPUT_DIR` too and rejects any request whose input file or output directory lies outside them (symbolic links are resolved first), so set both variables to the same values for both processes. The default queue is `flowforge.pipeline.requests`.
+
+## Run everything with Docker Compose
+
+`deploy/docker-compose.yml` starts PostgreSQL, RabbitMQ, the API, the worker and the dashboard (served by Caddy, which also proxies `/api`) and loads three sample CSVs:
+
+```bash
+cd deploy
+cp .env.example .env   # fill in the passwords
+docker compose up -d --build
+```
+
+Open `http://localhost` (or the `HTTP_PORT` you set). The public-demo deployment guide, in Spanish, is [docs/deployment/despliegue-demo.md](../deployment/despliegue-demo.md).
 
 ## Run the dashboard
 

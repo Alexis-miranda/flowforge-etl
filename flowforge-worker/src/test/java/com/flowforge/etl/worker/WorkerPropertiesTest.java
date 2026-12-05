@@ -8,6 +8,7 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
@@ -39,6 +40,18 @@ class WorkerPropertiesTest {
         assertEquals("flowforge.pipeline.requests.dead", properties.rabbitmq().deadLetterQueue());
         assertTrue(properties.dispatcher().enabled());
         assertEquals(Duration.ofMinutes(1), properties.dispatcher().claimDuration());
+        assertEquals(Path.of("data/uploads"), properties.uploadDir());
+        assertEquals(Path.of("data/output"), properties.outputDir());
+    }
+
+    @Test
+    void requiresTheAllowedFileDirectories() {
+        assertThrows(IllegalArgumentException.class, () -> new WorkerProperties(
+                "worker-1", 1, 3, Duration.ofSeconds(30), Duration.ofSeconds(5),
+                Duration.ofSeconds(90), Duration.ofSeconds(20), rabbit("amqp://localhost"),
+                new WorkerProperties.Dispatcher(true, 50, Duration.ofSeconds(1),
+                        Duration.ofMinutes(1), Duration.ofSeconds(5)),
+                null, Path.of("output")));
     }
 
     @Test
@@ -57,7 +70,8 @@ class WorkerPropertiesTest {
         return new WorkerProperties("worker-1", 1, 3, Duration.ofSeconds(30),
                 Duration.ofSeconds(5), lease, renewal, rabbit,
                 new WorkerProperties.Dispatcher(true, 50, Duration.ofSeconds(1),
-                        Duration.ofMinutes(1), Duration.ofSeconds(5)));
+                        Duration.ofMinutes(1), Duration.ofSeconds(5)),
+                Path.of("uploads"), Path.of("output"));
     }
 
     private static WorkerProperties.Rabbit rabbit(String uri) {

@@ -41,7 +41,7 @@ All routes below require HTTP Basic authentication. CORS preflight (`OPTIONS`) i
 | `GET /api/executions/{id}` | ADMIN, VIEWER | Request/execution status. |
 | `GET /api/executions/{id}/steps` | ADMIN, VIEWER | Persisted step states. |
 | `GET /api/executions/{id}/records?kind=accepted\|rejected` | ADMIN, VIEWER | Accepted or rejected Cash records (with rejection reasons). |
-| `POST /api/uploads` | ADMIN | Upload a raw CSV body and queue a Cash execution. `202 Accepted` with `Location: /api/executions/{id}`. Maximum 25 MiB. |
+| `POST /api/uploads` | ADMIN | Upload a raw CSV body and queue a Cash execution. `202 Accepted` with `Location: /api/executions/{id}`. Limit `FLOWFORGE_MAX_UPLOAD_BYTES` (default and maximum 25 MiB). `409` if identical content was already loaded. |
 | `GET /api/pipelines` | ADMIN, VIEWER | Pipelines this deployment can run, their parameters and latest execution. |
 | `GET /api/pipelines/{type}` | ADMIN, VIEWER | One pipeline. |
 | `GET /api/system/info` | ADMIN, VIEWER | Version and build time, database availability, outbox backlog (pending requests, age of the oldest, running executions), upload limits. |
@@ -70,13 +70,13 @@ Errors use RFC 9457 Problem Details (`application/problem+json`): `status`, `tit
 | 400 | Invalid parameter, filter, body or file name; empty file. |
 | 401 / 403 | Not authenticated / role not allowed. |
 | 404 | Unknown execution, pipeline or user. |
-| 409 | Duplicate username; change that would leave no enabled ADMIN. |
+| 409 | Duplicate username; change that would leave no enabled ADMIN; uploaded CSV content already loaded. |
 | 413 | Upload over 25 MiB. |
 | 500 | Unexpected failure. The cause is logged; the response only says an internal error occurred. |
 
 ## Upload a CSV
 
-`POST /api/uploads` accepts the raw CSV bytes. Supply the URL-encoded original filename in `X-File-Name` and use `Content-Type: text/csv`; `X-Source-Code` optionally selects a registered source (delimiter, header, back-office code). The endpoint rejects empty files, non-CSV/invalid filenames and bodies larger than 25 MiB. It stores the file under `FLOWFORGE_UPLOAD_DIR`, then queues a Cash request through the `SubmitExecution` use case, which checks the pipeline's required parameters. If queuing fails, the stored file is deleted.
+`POST /api/uploads` accepts the raw CSV bytes. Supply the URL-encoded original filename in `X-File-Name` and use `Content-Type: text/csv`; `X-Source-Code` optionally selects a registered source (delimiter, header, back-office code). The endpoint rejects empty files, non-CSV/invalid filenames and bodies larger than the configured limit (`FLOWFORGE_MAX_UPLOAD_BYTES`, at most 25 MiB). Duplicates are detected by content: the API computes the body's SHA-256 and answers `409 Conflict` if load control already holds that hash. The pipeline's file identifier (`sourceFile`) is the uploaded name plus the first eight hex digits of the hash (`cash.csv` → `cash.1a2b3c4d.csv`), so two different files with the same name are both accepted. The worker re-computes the hash and load control's unique index on it is the authoritative check (two identical uploads sent at the same moment both pass the API check; the second fails in the worker). It stores the file under `FLOWFORGE_UPLOAD_DIR`, then queues a Cash request through the `SubmitExecution` use case, which checks the pipeline's required parameters. If queuing fails, the stored file is deleted.
 
 The API and worker must share the same path (for example, a common local directory or mounted volume). The current implementation writes to the API host filesystem; it is not object storage.
 

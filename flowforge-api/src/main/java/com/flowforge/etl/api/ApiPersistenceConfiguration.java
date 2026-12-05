@@ -104,14 +104,23 @@ class ApiPersistenceConfiguration {
     }
 
     @Bean
+    LoadedFileLookup loadedFileLookup(JdbcTemplate jdbc) {
+        return contentSha256 -> jdbc.query(
+                "SELECT sourcefile FROM public.cashloadcontrol WHERE contentsha256 = ?",
+                (rs, row) -> rs.getString(1), contentSha256).stream().findFirst();
+    }
+
+    @Bean
     CsvUploadService csvUploadService(
             SubmitExecution submitExecution,
             SourceRegistryService sourceRegistry,
+            LoadedFileLookup loadedFiles,
             @Value("${flowforge.api.upload-dir}") Path uploadDirectory,
             @Value("${flowforge.api.output-dir}") Path outputDirectory,
-            @Value("${flowforge.api.back-office-code}") String backOfficeCode) {
-        return new CsvUploadService(
-                submitExecution, sourceRegistry, uploadDirectory, outputDirectory, backOfficeCode);
+            @Value("${flowforge.api.back-office-code}") String backOfficeCode,
+            @Value("${flowforge.api.max-upload-bytes}") int maxUploadBytes) {
+        return new CsvUploadService(submitExecution, sourceRegistry, loadedFiles,
+                uploadDirectory, outputDirectory, backOfficeCode, maxUploadBytes);
     }
 
     @Bean
@@ -119,12 +128,13 @@ class ApiPersistenceConfiguration {
             DataSource dataSource,
             ExecutionQueryRepository repository,
             ObjectProvider<BuildProperties> buildProperties,
+            CsvUploadService uploads,
             @Value("${flowforge.api.back-office-code}") String backOfficeCode) {
         return new SystemInfoService(
                 dataSource,
                 repository,
                 buildProperties.getIfAvailable(),
-                new SystemInfoService.CsvUploadSettings(CsvUploadService.MAX_UPLOAD_BYTES, backOfficeCode));
+                new SystemInfoService.CsvUploadSettings(uploads.maxUploadBytes(), backOfficeCode));
     }
 
     @Bean

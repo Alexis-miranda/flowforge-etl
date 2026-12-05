@@ -21,13 +21,22 @@ This repository currently represents a **first functional Cash MVP / vertical sl
 
 - Modular Java 21 / Maven backend with a reusable pipeline engine.
 - Cash CSV extraction and validation, including accepted and rejected records.
-- Cash persistence, load-control/duplicate-load protection, and execution/step history.
+- Cash persistence, duplicate-load protection by content hash (SHA-256) in load control, and execution/step history.
 - FRONT CSV generation and local-filesystem output delivery with delivery metadata and recovery support.
 - Asynchronous execution requests through a PostgreSQL outbox and RabbitMQ.
 - A long-running Cash worker with execution leases, bounded retry handling, and dead-letter queue routing.
 - Spring Boot REST API with Spring Security HTTP Basic authentication.
 - ADMIN and VIEWER roles, PostgreSQL-backed users, BCrypt password hashes, and an ADMIN user-management API.
 - React + TypeScript dashboard with a URL per view (overview, pipelines, executions, execution detail, results and errors, history with filters, users, sources, FRONT receipts, settings), CSV upload, ADMIN-only user/source management, and Vitest tests. See [docs/frontend.md](docs/frontend.md).
+
+## Run it with Docker
+
+```bash
+cd deploy && cp .env.example .env   # set the passwords
+docker compose up -d --build        # http://localhost
+```
+
+One command starts PostgreSQL 17, RabbitMQ, the API, the worker and the dashboard, and loads sample data. Deploying it as a public demo on a small VM, with HTTPS and a read-only demo account, is described in [docs/deployment/despliegue-demo.md](docs/deployment/despliegue-demo.md) (Spanish).
 
 ## Simulated FRONT receiver
 

@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -51,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UserAdministrationController.class
 })
 @Import(SecurityConfiguration.class)
+@TestPropertySource(properties = "flowforge.demo.username=demo")
 class ApiSecurityTest {
 
     private static final String EXECUTION_ID = "6f1d3c1e-7a51-4c8b-9a8e-1f2d3c4b5a69";
@@ -126,6 +128,25 @@ class ApiSecurityTest {
         mvc.perform(call("PUT", "/api/users/admin/password").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isForbidden());
         verify(users, never()).changePassword(anyString(), anyString());
+    }
+
+    @Test
+    void sharedDemoAccountCannotChangeItsOwnPassword() throws Exception {
+        mvc.perform(call("PUT", "/api/users/demo/password").with(user("demo").roles("VIEWER")))
+                .andExpect(status().isForbidden());
+        verify(users, never()).changePassword(anyString(), anyString());
+
+        mvc.perform(call("PUT", "/api/users/demo/password").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void healthEndpointIsPublic() throws Exception {
+        // The web slice has no actuator, so the route is unmapped (404), but security lets
+        // it through instead of answering 401.
+        mvc.perform(call("GET", "/actuator/health"))
+                .andExpect(result -> org.junit.jupiter.api.Assertions.assertNotEquals(
+                        401, result.getResponse().getStatus()));
     }
 
     @Test

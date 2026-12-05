@@ -1,5 +1,6 @@
 package com.flowforge.etl.api;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -31,6 +32,8 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Liveness/readiness for the container platform; reveals only UP/DOWN.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         // Read side: both roles.
                         .requestMatchers(HttpMethod.GET,
@@ -59,12 +62,14 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${flowforge.api.cors.allowed-origins:"
+                    + "http://localhost:5173,http://127.0.0.1:5173,"
+                    + "http://localhost:5174,http://127.0.0.1:5174,"
+                    + "http://localhost:4173,http://127.0.0.1:4173}") List<String> allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173", "http://127.0.0.1:5173",
-                "http://localhost:5174", "http://127.0.0.1:5174",
-                "http://localhost:4173", "http://127.0.0.1:4173"));
+        configuration.setAllowedOrigins(allowedOrigins.stream()
+                .map(String::trim).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-File-Name", "X-Source-Code"));
         configuration.setAllowCredentials(false);

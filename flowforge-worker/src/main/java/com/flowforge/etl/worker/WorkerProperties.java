@@ -2,6 +2,7 @@ package com.flowforge.etl.worker;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.nio.file.Path;
 import java.time.Duration;
 
 /**
@@ -18,7 +19,9 @@ public record WorkerProperties(
         Duration leaseDuration,
         Duration leaseRenewalInterval,
         Rabbit rabbitmq,
-        Dispatcher dispatcher) {
+        Dispatcher dispatcher,
+        Path uploadDir,
+        Path outputDir) {
 
     public WorkerProperties {
         requireText(id, "flowforge.worker.id");
@@ -38,6 +41,12 @@ public record WorkerProperties(
         }
         if (rabbitmq == null || dispatcher == null) {
             throw new IllegalArgumentException("RabbitMQ and dispatcher settings are required");
+        }
+        // The only directories a request may point the worker at; see
+        // CashPipelineExecutionRequestResolver. They must match the API's upload/output dirs.
+        if (uploadDir == null || outputDir == null) {
+            throw new IllegalArgumentException(
+                    "flowforge.worker.upload-dir and flowforge.worker.output-dir must be set");
         }
     }
 
