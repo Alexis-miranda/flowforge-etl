@@ -132,6 +132,22 @@ Each controller translates HTTP to one use case and back. Queries that list or a
 
 User accounts stay in the API module with `JdbcTemplate`: they exist only to authenticate API callers and have no use outside it.
 
+The API code is organised by feature under `com.flowforge.etl.api`, with only the Spring Boot application class at the root:
+
+| Package | Contents |
+| --- | --- |
+| `config` | `ApiPersistenceConfiguration`: wires the PostgreSQL adapters and use cases as beans. |
+| `error` | `ApiExceptionHandler`: Problem Details responses. |
+| `security` | Security filter chain, user-details lookup for HTTP Basic, `/api/auth` endpoint. |
+| `user` | User administration endpoint and service, bootstrap ADMIN and demo accounts. |
+| `execution` | Execution and pipeline catalogue endpoints, execution queries. |
+| `upload` | CSV upload endpoint and service, duplicate-content lookup. |
+| `source` | Back Office source registry endpoint and service. |
+| `front` | Simulated FRONT receiver endpoint and service. |
+| `system` | System information endpoint and service. |
+
+Each package holds its controller next to the service it calls, so a feature can be read in one place. Tests mirror the same packages.
+
 ## Architecture decisions and known boundaries
 
 - HTTP request acceptance and ETL execution are separate processes.
